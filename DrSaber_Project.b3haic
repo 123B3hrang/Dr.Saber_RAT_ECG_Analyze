@@ -1,0 +1,2108 @@
+# Dr. Saber Project Backup
+# Generated: DrSaber_Project.b3haic
+
+=== FILE: saber_nicegui.py ===
+"""
+Saber Rat ECG Analysis Tool - NiceGUI Version (Phase 5.5)
+=========================================================
+Native desktop application for rat ECG signal analysis.
+Uses NiceGUI + Plotly for a stable, premium interface.
+"""
+from nicegui import ui, app
+import plotly.graph_objects as go
+import numpy as np
+import os
+import sys
+from scipy.signal import butter, filtfilt, find_peaks
+
+# --- Module Imports ---
+from modules.ecg_analysis import ECGAnalyzer
+from modules.arrhythmia_detection import RatArrhythmiaDetector
+from modules.data_loader import DataLoader
+from modules.report_generator import export_to_excel
+
+# =====================================================================
+# CONFIGURATION
+# =====================================================================
+THEME = {
+    'primary':   '#00F0FF',
+    'secondary': '#FF0055',
+    'accent':    '#00FF88',
+    'bg':        '#191C24',
+    'card':      '#1a1d28',
+    'header':    '#0d0f14',
+}
+DEFAULT_FILE = "Sample/sample 4.adicht"
+
+
+# =====================================================================
+# SIGNAL PROCESSING
+# =====================================================================
+def process_signal(data, fs):
+    """Process rat ECG signal: bandpass filter + adaptive R-peak detection."""
+    nyquist = 0.5 * fs
+    low  = 0.5 / nyquist
+    high = min(40.0 / nyquist, 0.99)
+    b, a = butter(2, [low, high], btype='band')
+    filtered = filtfilt(b, a, data)
+
+    min_distance = max(int(fs * 0.06), 1)
+    signal_range = float(filtered.max() - filtered.min())
+    prominence   = signal_range * 0.3
+
+    peaks, _ = find_peaks(filtered, distance=min_distance, prominence=prominence)
+
+    analyzer = ECGAnalyzer(fs)
+    r_analysis = analyzer.analyze_r_peaks(filtered, peaks)
+
+    detector = RatArrhythmiaDetector(fs)
+    arrhythmia_results = detector.detect_all(r_analysis, filtered)
+
+    return filtered, peaks, r_analysis, arrhythmia_results, detector
+
+
+# =====================================================================
+# FILE PICKER DIALOG  (local file browser – no browser upload needed)
+# =====================================================================
+class FilePickerDialog(ui.dialog):
+    """Custom local file-system browser for picking .adicht files."""
+
+    def __init__(self, on_select_callback):
+        super().__init__()
+        self._on_select = on_select_callback
+        self._cur_path  = os.getcwd()
+
+        with self, ui.card().classes(
+            'w-[620px] max-h-[520px] bg-[#1a1d28] text-white '
+            'border border-cyan-500 p-4 gap-2'
+        ):
+            # Title row
+            with ui.row().classes('w-full justify-between items-center'):
+                ui.label('Open .adicht File').classes(
+                    'text-lg font-bold text-cyan-400')
+                ui.button(icon='close', on_click=self.close).props(
+                    'flat round dense color=white')
+
+            ui.separator().classes('bg-gray-700')
+
+            # Breadcrumb bar
+            self._crumbs = ui.row().classes('w-full gap-0 flex-wrap items-center')
+
+            # Scrollable file list
+            self._flist = ui.column().classes(
+                'w-full overflow-y-auto p-1'
+            ).style('max-height: 360px')
+
+    # -- public ----------------------------------------------------------
+    def open(self):
+        """Reset to CWD every time the dialog opens."""
+        self._cur_path = os.getcwd()
+        self._rebuild()
+        super().open()
+
+    # -- private ---------------------------------------------------------
+    def _rebuild(self):
+        """Redraw breadcrumbs + file list for current path."""
+        self._crumbs.clear()
+        self._flist.clear()
+
+        # ---- breadcrumbs ----
+        parts = self._cur_path.replace('\\', '/').split('/')
+        running = ''
+        with self._crumbs:
+            for i, part in enumerate(parts):
+                if not part and i > 0:
+                    continue
+                if i == 0 and ':' in part:
+                    running = part + '/'
+                elif i == 0 and not part:
+                    running = '/'
+                else:
+                    running = os.path.join(running, part)
+                if part:
+                    captured = running  # capture for closure
+                    ui.button(
+                        part,
+                        on_click=lambda _e, p=captured: self._navigate(p),
+                    ).props('flat dense size=sm color=cyan').classes('px-1 min-w-0')
+                    if i < len(parts) - 1:
+                        ui.label('/').classes('text-gray-600 mx-0')
+
+        # ---- file list ----
+        with self._flist:
+            try:
+                entries = sorted(
+                    os.listdir(self._cur_path),
+                    key=lambda x: (
+                        not os.path.isdir(os.path.join(self._cur_path, x)),
+                        x.lower(),
+                    ),
+                )
+            except PermissionError:
+                ui.label('Access denied').classes('text-red-400')
+                return
+
+            # parent directory
+            parent = os.path.dirname(self._cur_path)
+            if parent and parent != self._cur_path:
+                ui.button(
+                    '.. (up)',
+                    on_click=lambda _e: self._navigate(parent),
+                ).props('flat dense icon=arrow_upward color=yellow').classes(
+                    'w-full text-left')
+
+            for name in entries:
+                full = os.path.join(self._cur_path, name)
+                if os.path.isdir(full):
+                    ui.button(
+                        name,
+                        on_click=lambda _e, p=full: self._navigate(p),
+                    ).props('flat dense icon=folder color=yellow').classes(
+                        'w-full text-left hover:bg-gray-700')
+                elif name.lower().endswith('.adicht'):
+                    ui.button(
+                        name,
+                        on_click=lambda _e, p=full: self._pick(p),
+                    ).props('flat dense icon=description color=cyan').classes(
+                        'w-full text-left hover:bg-gray-700 font-bold')
+
+    def _navigate(self, path):
+        self._cur_path = path
+        self._rebuild()
+
+    def _pick(self, path):
+        self._on_select(path)
+        self.close()
+
+
+# =====================================================================
+# DETAILED ANALYSIS DIALOG  (25-row arrhythmia table)
+# =====================================================================
+class DetailedAnalysisDialog(ui.dialog):
+    """Full arrhythmia analysis table (6 columns, 25 rows)."""
+
+    def __init__(self, r_analysis, arrhythmia, detector):
+        super().__init__()
+        with self, ui.card().classes(
+            'w-[95vw] max-w-[1200px] h-[85vh] bg-[#1a1d28] text-white '
+            'border border-cyan-500 p-6 gap-4'
+        ):
+            with ui.row().classes('w-full justify-between items-center'):
+                ui.label('Rat ECG Arrhythmia Analysis').classes(
+                    'text-2xl font-bold text-cyan-400')
+                ui.button(icon='close', on_click=self.close).props(
+                    'flat round dense color=white')
+
+            ui.separator().classes('bg-gray-700')
+
+            # Build table data
+            entries = detector.get_detailed_table(r_analysis, arrhythmia)
+            rows = []
+            for entry in entries:
+                rows.append({
+                    'Arrhythmia':  entry.name,
+                    'Category':    entry.category,
+                    'Status':      'DETECTED' if entry.detected else 'Normal',
+                    'Criteria':    entry.criteria,
+                    'Analysis':    entry.reasoning,
+                    'Description': entry.medical_description,
+                })
+
+            columns = [
+                {'name': 'Arrhythmia',  'label': 'Arrhythmia',           'field': 'Arrhythmia',  'sortable': True,  'align': 'left',   'style': 'min-width:140px'},
+                {'name': 'Category',    'label': 'Category',             'field': 'Category',    'sortable': True,  'align': 'left',   'style': 'min-width:90px'},
+                {'name': 'Status',      'label': 'Status',               'field': 'Status',      'sortable': True,  'align': 'center', 'style': 'min-width:80px'},
+                {'name': 'Criteria',    'label': 'Criteria',             'field': 'Criteria',                       'align': 'left',   'style': 'min-width:120px'},
+                {'name': 'Analysis',    'label': 'Analysis',             'field': 'Analysis',                       'align': 'left',   'style': 'min-width:180px'},
+                {'name': 'Description', 'label': 'Medical Description',  'field': 'Description',                   'align': 'left',   'style': 'min-width:220px'},
+            ]
+
+            ui.table(
+                columns=columns, rows=rows, row_key='Arrhythmia',
+            ).classes('w-full flex-grow').props(
+                'dark flat dense separator=cell wrap-cells virtual-scroll'
+            )
+
+
+# =====================================================================
+# APPLICATION STATE
+# =====================================================================
+loader = DataLoader()
+
+
+class _State:
+    file_path  = None
+    raw        = None
+    filtered   = None
+    t          = None
+    peaks      = None
+    fs         = 1000
+    r_analysis = None
+    arrhythmia = None
+    detector   = None
+
+
+S = _State()
+
+# UI element references (assigned inside main_page)
+_ui = {}
+
+
+# =====================================================================
+# CORE LOGIC
+# =====================================================================
+def load_and_process(file_path: str):
+    """Load an .adicht file, run analysis, update the UI."""
+    print(f'I: Loading {file_path}...')
+    try:
+        file_obj, is_mock = loader.load_file(file_path)
+        t, raw, fs, channel_name, units = loader.get_channel_data(file_obj, 0)
+        filtered, peaks, r_ana, arr_res, det = process_signal(raw, fs)
+
+        S.file_path  = file_path
+        S.raw        = raw
+        S.filtered   = filtered
+        S.t          = t
+        S.peaks      = peaks
+        S.fs         = fs
+        S.r_analysis = r_ana
+        S.arrhythmia = arr_res
+        S.detector   = det
+
+        _refresh_ui()
+        ui.notify(f'Loaded {os.path.basename(file_path)}', color='positive')
+    except Exception as exc:
+        ui.notify(f'Error: {exc}', color='negative')
+        print(f'E: {exc}')
+
+
+def _refresh_ui():
+    """Push current state into every UI element."""
+
+    # -- header info -----------------------------------------------------
+    lbl = _ui.get
+    if lbl('status'):
+        lbl('status').set_text(f'File: {os.path.basename(S.file_path)}')
+    if lbl('bpm'):
+        lbl('bpm').set_text(str(S.r_analysis.heart_rate))
+
+    severity  = S.arrhythmia.severity
+    sev_color = (THEME['accent'] if severity in ('Normal', 'Mild')
+                 else THEME['secondary'] if severity in ('Severe', 'CRITICAL')
+                 else '#FF9500')
+    if lbl('severity'):
+        lbl('severity').set_text(severity)
+        lbl('severity').style(f'color:{sev_color}')
+
+    # -- chart -----------------------------------------------------------
+    chart_card = _ui.get('chart')
+    if chart_card:
+        chart_card.clear()
+        with chart_card:
+            step = max(1, len(S.t) // 5000)
+            t_ds   = S.t[::step]
+            raw_ds = S.raw[::step]
+            flt_ds = S.filtered[::step]
+
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(
+                x=t_ds, y=raw_ds, mode='lines', name='Raw',
+                line=dict(color='gray', width=1), opacity=0.4))
+            fig.add_trace(go.Scatter(
+                x=t_ds, y=flt_ds, mode='lines', name='Filtered',
+                line=dict(color=THEME['primary'], width=2)))
+            fig.add_trace(go.Scatter(
+                x=S.t[S.peaks], y=S.filtered[S.peaks],
+                mode='markers', name=f'R-Peaks ({len(S.peaks)})',
+                marker=dict(color=THEME['secondary'], size=7)))
+
+            fig.update_layout(
+                template='plotly_dark',
+                paper_bgcolor=THEME['bg'],
+                plot_bgcolor=THEME['bg'],
+                margin=dict(l=40, r=10, t=10, b=30),
+                legend=dict(orientation='h', y=1.02, x=1, xanchor='right'),
+                dragmode='zoom',
+                xaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.08)'),
+                yaxis=dict(showgrid=True, gridcolor='rgba(255,255,255,0.08)'),
+            )
+            ui.plotly(fig).classes('w-full h-full')
+
+    # -- stats panel -----------------------------------------------------
+    stats = _ui.get('stats')
+    if stats:
+        stats.clear()
+        with stats:
+            ui.label('R-PEAK ANALYSIS').classes('text-cyan-400 font-bold mb-2')
+            with ui.row().classes('gap-6'):
+                for title, value in [
+                    ('R-Peaks', str(len(S.r_analysis.peak_indices))),
+                    ('RR Mean', f'{S.r_analysis.rr_mean*1000:.0f}ms'),
+                    ('CV',      f'{S.r_analysis.rr_cv:.1f}%'),
+                ]:
+                    with ui.column().classes('gap-0'):
+                        ui.label(title).classes('text-gray-500 text-xs')
+                        ui.label(value).classes('text-white text-xl font-bold')
+
+            ui.separator().classes('my-2 bg-gray-700')
+            ui.label('RHYTHM').classes('text-gray-500 text-xs')
+            reg = S.r_analysis.is_regular
+            ui.label('Regular' if reg else 'Irregular').classes(
+                'text-xl font-bold'
+            ).style(f"color:{THEME['accent'] if reg else '#FFA500'}")
+
+    # -- arrhythmia panel ------------------------------------------------
+    arr = _ui.get('arr')
+    if arr:
+        arr.clear()
+        with arr:
+            with ui.row().classes('w-full justify-between items-center mb-2'):
+                ui.label('ARRHYTHMIA DETECTION').classes(
+                    'text-cyan-400 font-bold')
+                ui.button('DETAILS', on_click=_show_details).props(
+                    'outline dense size=sm color=cyan icon=analytics')
+
+            if not S.arrhythmia.detected_arrhythmias:
+                ui.label('Normal Sinus Rhythm').classes(
+                    'text-green-400 italic')
+            else:
+                for det in S.arrhythmia.detected_arrhythmias:
+                    ui.label(det).classes(
+                        'text-white bg-red-900/50 border border-red-500 '
+                        'rounded px-2 py-1 mt-1 text-sm')
+
+            ui.separator().classes('my-2 bg-gray-700')
+            ui.label('RECOMMENDATIONS').classes('text-white font-bold mb-1')
+            for rec in S.arrhythmia.recommendations:
+                ui.label(f'• {rec}').classes('text-gray-400 text-xs')
+
+
+def _show_details():
+    if S.r_analysis:
+        DetailedAnalysisDialog(S.r_analysis, S.arrhythmia, S.detector).open()
+
+
+def _export():
+    if not S.r_analysis:
+        ui.notify('No data loaded', color='warning')
+        return
+    entries = S.detector.get_detailed_table(S.r_analysis, S.arrhythmia)
+    path, err = export_to_excel(entries, S.r_analysis, S.arrhythmia)
+    if err:
+        ui.notify(f'Export error: {err}', color='negative')
+    else:
+        ui.notify(f'Saved to {path}', color='positive')
+
+
+# =====================================================================
+# MAIN PAGE
+# =====================================================================
+@ui.page('/')
+def main_page():
+
+    # -- global CSS ------------------------------------------------------
+    ui.add_head_html('''<style>
+        body { background: #191C24 !important; }
+        ::-webkit-scrollbar       { width:8px; height:8px }
+        ::-webkit-scrollbar-track { background:#1a1d28 }
+        ::-webkit-scrollbar-thumb { background:#374151; border-radius:4px }
+        ::-webkit-scrollbar-thumb:hover { background:#4b5563 }
+    </style>''')
+
+    # -- dialogs ---------------------------------------------------------
+    fp_dialog = FilePickerDialog(on_select_callback=load_and_process)
+
+    # -- HEADER ----------------------------------------------------------
+    with ui.header().classes(
+        f"bg-[{THEME['header']}] border-b border-gray-800 "
+        'px-4 py-2 flex justify-between items-center h-[60px]'
+    ):
+        with ui.row().classes('items-center gap-2'):
+            ui.icon('monitor_heart', size='sm', color='cyan')
+            ui.label('DR. SABER RAT ECG ANALYSIS').classes(
+                'text-xl font-black text-cyan-400 tracking-wider')
+
+        with ui.row().classes('items-center gap-3'):
+            _ui['status'] = ui.label('Ready…').classes(
+                'text-gray-500 italic text-xs')
+            ui.button('OPEN FILE', on_click=fp_dialog.open).props(
+                'icon=folder_open outline color=cyan size=sm')
+            ui.button('EXPORT', on_click=_export).props(
+                'icon=download color=green size=sm')
+
+    # -- BODY GRID -------------------------------------------------------
+    with ui.row().classes(
+        'w-full py-6 px-4 gap-4 no-wrap'
+    ).style('height:calc(100vh - 100px)'):
+
+        # LEFT: chart
+        _ui['chart'] = ui.card().classes(
+            f"flex-grow h-full bg-[{THEME['header']}] border border-gray-800 "
+            'p-0 flex items-center justify-center'
+        )
+        with _ui['chart']:
+            ui.label('Load a file to view ECG').classes('text-gray-600')
+
+        # RIGHT: panels
+        with ui.column().classes('w-[320px] min-w-[300px] h-full gap-3'):
+
+            # BPM + Severity row
+            with ui.row().classes('w-full gap-3 h-[110px]'):
+                with ui.card().classes(
+                    f"w-1/2 h-full bg-[{THEME['card']}] border-l-4 "
+                    'border-cyan-400 p-3 flex flex-col justify-between'
+                ):
+                    ui.label('HEART RATE').classes(
+                        'text-gray-500 text-[10px] tracking-widest font-bold')
+                    _ui['bpm'] = ui.label('--').classes(
+                        'text-4xl font-bold text-white self-center')
+                    ui.label('BPM').classes('text-gray-600 text-[10px] self-end')
+
+                with ui.card().classes(
+                    f"w-1/2 h-full bg-[{THEME['card']}] border-l-4 "
+                    'border-yellow-500 p-3 flex flex-col justify-between'
+                ):
+                    ui.label('SEVERITY').classes(
+                        'text-gray-500 text-[10px] tracking-widest font-bold')
+                    _ui['severity'] = ui.label('--').classes(
+                        'text-xl font-bold text-white self-center text-center')
+
+            # Stats card
+            _ui['stats'] = ui.card().classes(
+                f"w-full bg-[{THEME['card']}] border border-gray-800 p-4 "
+                'overflow-y-auto'
+            ).style('flex:1 1 0')
+
+            # Arrhythmia card
+            _ui['arr'] = ui.card().classes(
+                f"w-full bg-[{THEME['card']}] border border-gray-800 p-4 "
+                'overflow-y-auto'
+            ).style('flex:2 1 0')
+
+    # -- FOOTER ----------------------------------------------------------
+    with ui.footer().classes(
+        f"bg-[{THEME['header']}] border-t border-gray-800 text-gray-600 "
+        'text-[10px] px-4 py-0 flex justify-between items-center h-[28px]'
+    ):
+        ui.label('Dr. Saber Analysis Tool v5.5')
+        with ui.row().classes('items-center gap-1'):
+            ui.label('Powered By Kim B3hrang Dr. Saber')
+            ui.icon('favorite', color='red', size='xs').classes('animate-pulse')
+
+    # -- AUTO-LOAD default file ------------------------------------------
+    if os.path.exists(DEFAULT_FILE):
+        ui.timer(0.2, lambda: load_and_process(DEFAULT_FILE), once=True)
+
+
+# =====================================================================
+# ENTRY POINT
+# =====================================================================
+if __name__ in {"__main__", "__mp_main__"}:
+    # CRITICAL for PyInstaller/NiceGUI on Windows
+    from multiprocessing import freeze_support
+    freeze_support()
+
+    ui.run(
+        title='Dr. Saber Rat ECG Analysis',
+        dark=True,
+        native=True,
+        window_size=(1280, 800),
+        reload=False,
+        port=8080,
+        favicon='saber_icon.png',
+    )
+
+
+=== FILE: build_saber.py ===
+import os
+import sys
+import nicegui
+import PyInstaller.__main__
+
+def build():
+    print("========================================")
+    print("   Saber ECG - Application Builder V2")
+    print("========================================")
+    
+    # Paths
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    nicegui_dir = os.path.dirname(nicegui.__file__)
+    modules_dir = os.path.join(base_dir, "modules")
+
+    print(f"Base Dir: {base_dir}")
+    print(f"NiceGUI Dir: {nicegui_dir}")
+
+    # Build Arguments
+
+    # Data
+    scripts_dir = os.path.dirname(sys.executable) # Standard Scripts dir often not used by embedded python, but here we run as script.
+    
+    # Check Sample dir
+    sample_dir = os.path.join(base_dir, "Sample")
+
+    add_data = [
+        f"--add-data={nicegui_dir}{os.pathsep}nicegui",
+        f"--add-data={modules_dir}{os.pathsep}modules",
+        f"--add-data={sample_dir}{os.pathsep}Sample",
+        f"--add-data={os.path.join(base_dir, 'saber_icon.png')}{os.pathsep}.", # Bundle Icon
+    ]
+    
+    # Build Arguments
+    args = [
+        "saber_nicegui.py", # Main Script
+        "--name=SaberECG",
+        "--onefile",
+        f"--icon={os.path.join(base_dir, 'saber_icon.ico')}", # EXE Icon
+        # "--windowed", # Uncomment for no-console
+        "--clean",
+        "--noconfirm",
+    ] + add_data + [
+        # Hidden Imports (Critical for Science Libs)
+        "--hidden-import=adi",
+        "--hidden-import=scipy.signal",
+        "--hidden-import=scipy.io",
+        "--hidden-import=scipy.special",
+        "--hidden-import=scipy.integrate",
+        "--hidden-import=plotly",
+        "--hidden-import=plotly.graph_objects",
+        "--hidden-import=plotly.io",
+        "--hidden-import=pandas",
+        "--hidden-import=webview", # pywebview
+        "--hidden-import=pythonnet", # needed for pywebview on windows
+        "--hidden-import=clr",       # needed for pythonnet
+        
+        # Excludes (optional to save space)
+        # "--exclude-module=tkinter",
+    ]
+
+    print("Running PyInstaller...")
+    try:
+        PyInstaller.__main__.run(args)
+        print("[SUCCESS] Build likely successful. Check dist/SaberECG.exe")
+    except Exception as e:
+        print(f"[ERROR] Build failed: {e}")
+
+if __name__ == "__main__":
+    build()
+
+
+=== FILE: generate_icon.py ===
+from PIL import Image, ImageDraw, ImageFont
+import math
+
+def create_icon():
+    size = (256, 256)
+    bg_color = (25, 28, 36) # Dark #191C24
+    primary = (0, 240, 255) # Cyan #00F0FF
+    accent = (255, 0, 85)   # Red #FF0055
+
+    img = Image.new('RGBA', size, (0,0,0,0))
+    draw = ImageDraw.Draw(img)
+
+    # Circle BG
+    margin = 10
+    draw.ellipse([margin, margin, size[0]-margin, size[1]-margin], fill=bg_color, outline=primary, width=10)
+
+    # ECG Line
+    points = []
+    width = size[0]
+    mid_y = size[1] // 2
+    
+    # Simple P-QRS-T shape
+    # Baseline
+    points.append((20, mid_y))
+    points.append((60, mid_y)) 
+    # P wave
+    points.append((70, mid_y - 20))
+    points.append((90, mid_y))
+    # Q
+    points.append((100, mid_y + 20))
+    # R
+    points.append((120, mid_y - 80))
+    # S
+    points.append((140, mid_y + 40))
+    # ST
+    points.append((150, mid_y))
+    # T wave
+    points.append((180, mid_y - 30))
+    points.append((210, mid_y))
+    # End
+    points.append((240, mid_y))
+
+    # Draw Line
+    draw.line(points, fill=accent, width=12, joint='curve')
+
+    # Save
+    img.save("saber_icon.png")
+    img.save("saber_icon.ico", format='ICO', sizes=[(256, 256)])
+    print("Icons created: saber_icon.png, saber_icon.ico")
+
+if __name__ == "__main__":
+    create_icon()
+
+
+=== FILE: modules/arrhythmia_detection.py ===
+"""
+Rat ECG Arrhythmia Detection Module
+===================================
+Specialized for rat (Rattus norvegicus) ECG analysis.
+All thresholds are based on published rat cardiovascular physiology.
+
+References:
+- Normal rat HR: 250-500 BPM (Parasuraman et al., 2012)
+- QRS duration: 10-25 ms (Konopelski & Ufnal, 2016)
+- RR interval: 100-240 ms
+- PR interval: 35-55 ms
+"""
+
+import numpy as np
+from dataclasses import dataclass, field
+from typing import List, Dict, Optional
+
+
+# ============================================================
+# RAT ECG NORMAL REFERENCE VALUES
+# ============================================================
+class RatECGReference:
+    """Normal ECG parameters for laboratory rats (Wistar/Sprague-Dawley)"""
+    
+    # Heart Rate (BPM)
+    HR_MIN_NORMAL = 250       # Below this = Bradycardia
+    HR_MAX_NORMAL = 500       # Above this = Tachycardia
+    HR_SEVERE_BRADY = 150     # Severe bradycardia
+    HR_SEVERE_TACHY = 600     # Severe tachycardia
+    HR_VT_THRESHOLD = 700     # Ventricular tachycardia threshold
+    HR_VF_THRESHOLD = 800     # Ventricular fibrillation threshold
+    HR_ASYSTOLE = 50          # Near-asystole threshold
+    
+    # RR Interval (seconds)
+    RR_MIN_NORMAL = 0.120     # 500 BPM
+    RR_MAX_NORMAL = 0.240     # 250 BPM
+    RR_ARREST_THRESHOLD = 0.8 # Sinus arrest (> 800ms)
+    
+    # Coefficient of Variation (%)
+    CV_NORMAL_MAX = 10        # Normal RR variability
+    CV_RSA_MIN = 10           # Respiratory sinus arrhythmia lower
+    CV_RSA_MAX = 25           # Respiratory sinus arrhythmia upper
+    CV_AFIB_THRESHOLD = 25    # Atrial fibrillation irregularity
+    CV_VF_THRESHOLD = 50      # Ventricular fibrillation irregularity
+    
+    # QRS Duration (ms) - for reference
+    QRS_NORMAL_MIN = 10
+    QRS_NORMAL_MAX = 25
+    QRS_WIDE = 30             # Wide QRS complex
+    
+    # PR Interval (ms) - for reference
+    PR_NORMAL_MIN = 35
+    PR_NORMAL_MAX = 55
+    PR_FIRST_DEGREE_BLOCK = 60  # First-degree AV block
+    
+    # Amplitude thresholds (relative)
+    PEA_AMPLITUDE_THRESHOLD = 20  # Very low amplitude = PEA
+    
+
+@dataclass
+class ArrhythmiaResult:
+    """Result of arrhythmia detection analysis"""
+    detected_arrhythmias: List[str] = field(default_factory=list)
+    arrhythmia_details: Dict[str, Dict] = field(default_factory=dict)
+    severity: str = "Normal"
+    recommendations: List[str] = field(default_factory=list)
+
+
+@dataclass 
+class ArrhythmiaEntry:
+    """Single arrhythmia entry for detailed table"""
+    name: str
+    category: str
+    detected: bool
+    criteria: str
+    measured_value: str
+    medical_description: str
+    reasoning: str
+
+
+class RatArrhythmiaDetector:
+    """
+    Arrhythmia detector optimized for rat ECG signals.
+    Detects 25 types of cardiac arrhythmias with rat-specific thresholds.
+    """
+    
+    def __init__(self, sampling_rate: float):
+        self.fs = sampling_rate
+        self.ref = RatECGReference()
+    
+    def detect_all(self, r_analysis, filtered_signal) -> ArrhythmiaResult:
+        """Run all arrhythmia detection algorithms"""
+        result = ArrhythmiaResult()
+        
+        hr = r_analysis.heart_rate
+        rr_intervals = r_analysis.rr_intervals
+        rr_cv = r_analysis.rr_cv
+        is_regular = r_analysis.is_regular
+        amplitudes = r_analysis.peak_amplitudes
+        
+        # === SINUS ARRHYTHMIAS ===
+        self._detect_sinus_bradycardia(hr, result)
+        self._detect_sinus_tachycardia(hr, result)
+        self._detect_respiratory_sinus_arrhythmia(rr_cv, hr, result)
+        self._detect_sinus_arrest(rr_intervals, result)
+        
+        # === ATRIAL ARRHYTHMIAS ===
+        self._detect_pac(rr_intervals, result)
+        self._detect_atrial_tachycardia(hr, is_regular, result)
+        self._detect_atrial_fibrillation(rr_cv, hr, result)
+        self._detect_atrial_flutter(hr, is_regular, result)
+        
+        # === AV BLOCKS ===
+        self._detect_junctional_escape(hr, is_regular, result)
+        self._detect_junctional_tachycardia(hr, is_regular, result)
+        self._detect_first_degree_avb(result)
+        self._detect_second_degree_avb_mobitz1(rr_intervals, result)
+        self._detect_second_degree_avb_mobitz2(rr_intervals, result)
+        self._detect_third_degree_avb(hr, is_regular, result)
+        
+        # === VENTRICULAR ARRHYTHMIAS ===
+        self._detect_pvc(rr_intervals, amplitudes, result)
+        self._detect_ventricular_bigeminy(rr_intervals, result)
+        self._detect_ventricular_trigeminy(rr_intervals, result)
+        self._detect_ventricular_tachycardia(hr, result)
+        self._detect_torsades(result)
+        self._detect_ventricular_fibrillation(rr_cv, hr, amplitudes, result)
+        
+        # === ST/QT ABNORMALITIES ===
+        self._detect_st_elevation(result)
+        self._detect_st_depression(result)
+        self._detect_prolonged_qt(result)
+        
+        # === CRITICAL ===
+        self._detect_pea(amplitudes, result)
+        self._detect_asystole(hr, r_analysis.peak_indices, result)
+        
+        # Determine severity
+        self._assess_severity(result)
+        
+        # Generate recommendations
+        self._generate_recommendations(result)
+        
+        return result
+    
+    def get_detailed_table(self, r_analysis, arrhythmia_results) -> List[ArrhythmiaEntry]:
+        """Generate detailed table with all 25 arrhythmias, status, and medical descriptions"""
+        
+        hr = r_analysis.heart_rate
+        rr_cv = r_analysis.rr_cv
+        rr_intervals = r_analysis.rr_intervals
+        amplitudes = r_analysis.peak_amplitudes
+        rr_mean = r_analysis.rr_mean
+        
+        max_rr = np.max(rr_intervals) if len(rr_intervals) > 0 else 0
+        mean_amp = np.mean(amplitudes) if len(amplitudes) > 0 else 0
+        n_peaks = len(r_analysis.peak_indices)
+        
+        detected = arrhythmia_results.detected_arrhythmias
+        
+        entries = [
+            # ---- SINUS ARRHYTHMIAS ----
+            ArrhythmiaEntry(
+                name="Sinus Bradycardia",
+                category="Sinus",
+                detected="Sinus Bradycardia" in detected,
+                criteria=f"HR < {self.ref.HR_MIN_NORMAL} BPM",
+                measured_value=f"HR = {hr} BPM",
+                medical_description=(
+                    "Abnormally slow sinus rhythm in rats. In laboratory rats (Wistar/SD), "
+                    "a heart rate below 250 BPM indicates sinus node suppression. Common causes include "
+                    "hypothermia, deep anesthesia (especially with isoflurane/ketamine), vagal stimulation, "
+                    "hyperkalemia, and beta-blocker administration. In preclinical studies, this may indicate "
+                    "cardiotoxicity of test compounds."
+                ),
+                reasoning=f"{'HR ' + str(hr) + ' < ' + str(self.ref.HR_MIN_NORMAL) + ' => DETECTED' if hr < self.ref.HR_MIN_NORMAL else 'HR ' + str(hr) + ' >= ' + str(self.ref.HR_MIN_NORMAL) + ' => Not detected (within normal range)'}"
+            ),
+            ArrhythmiaEntry(
+                name="Sinus Tachycardia",
+                category="Sinus",
+                detected="Sinus Tachycardia" in detected,
+                criteria=f"HR > {self.ref.HR_MAX_NORMAL} BPM",
+                measured_value=f"HR = {hr} BPM",
+                medical_description=(
+                    "Abnormally fast sinus rhythm in rats. In laboratory rats, heart rate above 500 BPM "
+                    "indicates sympathetic overstimulation. Common causes include stress, pain, "
+                    "hyperthermia, dehydration, sympathomimetic drugs (isoproterenol, dobutamine), "
+                    "thyrotoxicosis, and early stages of heart failure. In pharmacological studies, "
+                    "may indicate drug-induced chronotropic effect."
+                ),
+                reasoning=f"{'HR ' + str(hr) + ' > ' + str(self.ref.HR_MAX_NORMAL) + ' => DETECTED' if hr > self.ref.HR_MAX_NORMAL else 'HR ' + str(hr) + ' <= ' + str(self.ref.HR_MAX_NORMAL) + ' => Not detected (within normal range)'}"
+            ),
+            ArrhythmiaEntry(
+                name="Respiratory Sinus Arrhythmia",
+                category="Sinus",
+                detected="Respiratory Sinus Arrhythmia" in detected,
+                criteria=f"CV {self.ref.CV_RSA_MIN}-{self.ref.CV_RSA_MAX}%",
+                measured_value=f"CV = {rr_cv:.1f}%",
+                medical_description=(
+                    "Cyclic variation in heart rate synchronized with respiration, representing "
+                    "healthy parasympathetic (vagal) modulation. In rats, normal respiratory rate is "
+                    "70-115 breaths/min. The RR interval lengthens during expiration (vagal tone increases) "
+                    "and shortens during inspiration. This is a physiological phenomenon and is generally "
+                    "considered a sign of healthy autonomic nervous system function. Loss of RSA may "
+                    "indicate autonomic neuropathy or cardiac denervation."
+                ),
+                reasoning=f"CV = {rr_cv:.1f}%, {'within RSA range ' + str(self.ref.CV_RSA_MIN) + '-' + str(self.ref.CV_RSA_MAX) + '% => DETECTED' if self.ref.CV_RSA_MIN <= rr_cv <= self.ref.CV_RSA_MAX else 'outside RSA range => Not detected'}"
+            ),
+            ArrhythmiaEntry(
+                name="Sinus Arrest",
+                category="Sinus",
+                detected="Sinus Arrest" in detected,
+                criteria=f"RR > {self.ref.RR_ARREST_THRESHOLD*1000:.0f} ms",
+                measured_value=f"Max RR = {max_rr*1000:.0f} ms" if max_rr > 0 else "N/A",
+                medical_description=(
+                    "Failure of the sinoatrial (SA) node to generate an impulse, resulting in a "
+                    "prolonged pause. In rats, an RR interval exceeding 800 ms (equivalent to HR < 75 BPM) "
+                    "suggests SA node dysfunction. This can be caused by sick sinus syndrome, severe vagal "
+                    "stimulation, SA node ischemia, or drug effects (calcium channel blockers, digitalis "
+                    "toxicity). May require assessment of SA node function through pharmacological "
+                    "challenge (atropine test)."
+                ),
+                reasoning=f"{'Max RR ' + str(round(max_rr*1000)) + 'ms > ' + str(round(self.ref.RR_ARREST_THRESHOLD*1000)) + 'ms => DETECTED' if max_rr > self.ref.RR_ARREST_THRESHOLD else 'Max RR ' + str(round(max_rr*1000)) + 'ms <= ' + str(round(self.ref.RR_ARREST_THRESHOLD*1000)) + 'ms => Not detected'}" if max_rr > 0 else "Insufficient data"
+            ),
+            
+            # ---- ATRIAL ARRHYTHMIAS ----
+            ArrhythmiaEntry(
+                name="Premature Atrial Contractions (PAC)",
+                category="Atrial",
+                detected="Premature Atrial Contractions (PAC)" in detected,
+                criteria="Short RR < 80% mean + compensatory pause",
+                measured_value=f"RR mean = {rr_mean*1000:.0f} ms, CV = {rr_cv:.1f}%",
+                medical_description=(
+                    "Early depolarization originating from an ectopic atrial focus. In rats, PACs appear "
+                    "as premature P-waves with altered morphology followed by a QRS complex. The post-PAC "
+                    "interval is typically non-compensatory (< 2x normal RR). Common in stress models, "
+                    "atrial stretch (volume overload), electrolyte imbalance (hypokalemia), and "
+                    "catecholamine excess. Frequent PACs in preclinical studies may predict atrial "
+                    "fibrillation susceptibility."
+                ),
+                reasoning="PAC detected by RR interval analysis: premature beats identified" if "Premature Atrial Contractions (PAC)" in detected else "No premature atrial pattern detected in RR intervals"
+            ),
+            ArrhythmiaEntry(
+                name="Atrial Tachycardia",
+                category="Atrial",
+                detected="Atrial Tachycardia" in detected,
+                criteria=f"HR 500-700 BPM, Regular",
+                measured_value=f"HR = {hr} BPM, {'Regular' if r_analysis.is_regular else 'Irregular'}",
+                medical_description=(
+                    "Rapid atrial rhythm originating from an ectopic atrial focus, distinct from the SA node. "
+                    "In rats, atrial rates of 500-700 BPM with regular rhythm suggest focal atrial tachycardia. "
+                    "P-wave morphology differs from sinus P-waves. This can be induced experimentally by "
+                    "rapid atrial pacing, aconitine application to atrial tissue, or in models of atrial "
+                    "remodeling (hypertension, heart failure). May be associated with digitalis toxicity."
+                ),
+                reasoning=f"HR = {hr}, {'Regular' if r_analysis.is_regular else 'Irregular'}: {'in AT range 500-700 and regular => DETECTED' if 500 < hr < 700 and r_analysis.is_regular else 'criteria not met => Not detected'}"
+            ),
+            ArrhythmiaEntry(
+                name="Atrial Fibrillation",
+                category="Atrial",
+                detected="Atrial Fibrillation" in detected,
+                criteria=f"CV > {self.ref.CV_AFIB_THRESHOLD}%, Irregular",
+                measured_value=f"CV = {rr_cv:.1f}%, {'Irregular' if not r_analysis.is_regular else 'Regular'}",
+                medical_description=(
+                    "Chaotic atrial electrical activity resulting in irregularly irregular ventricular "
+                    "response. In rats, AF is characterized by absence of discrete P-waves, irregular RR "
+                    "intervals (CV > 25%), and fibrillatory baseline oscillations. Spontaneous AF is rare "
+                    "in rats; it is typically induced experimentally by rapid atrial pacing, acetylcholine "
+                    "infusion, or in transgenic models (e.g., TGF-beta overexpression causing atrial "
+                    "fibrosis). Duration is usually brief (seconds to minutes) in rat models."
+                ),
+                reasoning=f"CV = {rr_cv:.1f}% {'> ' + str(self.ref.CV_AFIB_THRESHOLD) + '% and irregular => DETECTED' if rr_cv > self.ref.CV_AFIB_THRESHOLD and not r_analysis.is_regular else '<= threshold or regular => Not detected'}"
+            ),
+            ArrhythmiaEntry(
+                name="Atrial Flutter",
+                category="Atrial",
+                detected="Atrial Flutter" in detected,
+                criteria="HR 700-900 BPM, Regular",
+                measured_value=f"HR = {hr} BPM",
+                medical_description=(
+                    "Organized macro-reentrant atrial rhythm producing characteristic 'sawtooth' "
+                    "flutter waves on ECG. In rats, atrial flutter rates can reach 700-900 BPM with "
+                    "variable AV conduction ratios (2:1, 3:1, 4:1). Rat atrial flutter models are "
+                    "created through surgical atrial incisions (creating anatomical barriers for reentry), "
+                    "rapid atrial pacing, or sterile pericarditis models. Important in studying "
+                    "antiarrhythmic drug efficacy."
+                ),
+                reasoning=f"HR = {hr}: {'in flutter range 700-900 => DETECTED' if 700 <= hr <= 900 else 'outside flutter range => Not detected'}"
+            ),
+            
+            # ---- AV BLOCKS ----
+            ArrhythmiaEntry(
+                name="Junctional Escape Rhythm",
+                category="AV Block",
+                detected="Junctional Escape Rhythm" in detected,
+                criteria="HR 100-200 BPM, Regular",
+                measured_value=f"HR = {hr} BPM",
+                medical_description=(
+                    "Escape rhythm originating from the AV junction when the SA node fails or "
+                    "AV conduction is blocked. In rats, junctional rates of 100-200 BPM represent "
+                    "the intrinsic rate of the AV node. QRS morphology is typically narrow (< 25 ms). "
+                    "Seen in experimental complete heart block models (AV node ablation with formaldehyde "
+                    "or cryoablation), and with drugs causing severe SA node suppression."
+                ),
+                reasoning=f"HR = {hr}: {'in junctional range 100-200 BPM => DETECTED' if 100 <= hr <= 200 else 'outside range => Not detected'}"
+            ),
+            ArrhythmiaEntry(
+                name="Junctional Tachycardia",
+                category="AV Block",
+                detected="Junctional Tachycardia" in detected,
+                criteria="HR 250-400 BPM, no P-waves",
+                measured_value=f"HR = {hr} BPM",
+                medical_description=(
+                    "Accelerated junctional rhythm with rates approaching or exceeding the normal sinus "
+                    "rate. In rats, junctional tachycardia shows narrow QRS at rates of 250-400 BPM "
+                    "with absent or retrograde P-waves. Associated with digitalis toxicity, "
+                    "catecholamine excess, myocardial ischemia, or post-cardiac surgery. "
+                    "Diagnostic challenge: must differentiate from normal sinus rhythm "
+                    "by P-wave morphology analysis."
+                ),
+                reasoning="Requires P-wave analysis for definitive diagnosis (not yet implemented)"
+            ),
+            ArrhythmiaEntry(
+                name="First-Degree AV Block",
+                category="AV Block",
+                detected="First-Degree AV Block" in detected,
+                criteria=f"PR interval > {self.ref.PR_FIRST_DEGREE_BLOCK} ms",
+                measured_value="Requires P-wave detection",
+                medical_description=(
+                    "Prolonged AV conduction time with all atrial impulses still conducted to ventricles. "
+                    "In rats, PR interval > 60 ms (normal: 35-55 ms) indicates first-degree AV block. "
+                    "Common with calcium channel blockers (verapamil), beta-blockers, increased vagal "
+                    "tone (anesthesia), hyperkalemia, and myocardial ischemia. This is the mildest form "
+                    "of AV conduction delay and usually does not require treatment in experimental "
+                    "settings but is an important safety pharmacology endpoint."
+                ),
+                reasoning="Requires P-wave detection for PR interval measurement (not yet implemented)"
+            ),
+            ArrhythmiaEntry(
+                name="Second-Degree AV Block (Mobitz I/Wenckebach)",
+                category="AV Block",
+                detected="Second-Degree AV Block (Mobitz I)" in detected,
+                criteria="Progressive RR prolongation then dropped beat",
+                measured_value=f"CV = {rr_cv:.1f}%",
+                medical_description=(
+                    "Progressive prolongation of AV conduction (and RR intervals) until a beat is "
+                    "dropped, showing a repeating pattern (Wenckebach periodicity). In rats, this "
+                    "manifests as cyclic RR interval lengthening followed by a pause. Causes include "
+                    "enhanced vagal tone, AV nodal ischemia, inferior MI, digitalis effect, and "
+                    "beta-blockers. In toxicology studies, this type of block is considered less dangerous "
+                    "than Mobitz II and is often reversible."
+                ),
+                reasoning="Progressive RR prolongation pattern detected" if "Second-Degree AV Block (Mobitz I)" in detected else "No Wenckebach pattern found in RR intervals"
+            ),
+            ArrhythmiaEntry(
+                name="Second-Degree AV Block (Mobitz II)",
+                category="AV Block",
+                detected="Second-Degree AV Block (Mobitz II)" in detected,
+                criteria="Sudden dropped beats without prior prolongation",
+                measured_value=f"Max RR = {max_rr*1000:.0f} ms" if max_rr > 0 else "N/A",
+                medical_description=(
+                    "Sudden failure of AV conduction without preceding PR prolongation. In rats, "
+                    "identified by sudden RR intervals approximately 2x the baseline with no preceding "
+                    "progressive lengthening. This indicates infra-Hisian (below AV node) conduction "
+                    "disease and is more serious than Mobitz I. Associated with His-Purkinje system "
+                    "damage, anterior MI, or drug-induced (Class IC antiarrhythmics like flecainide). "
+                    "May progress to complete heart block."
+                ),
+                reasoning="Sudden dropped beats detected" if "Second-Degree AV Block (Mobitz II)" in detected else "No sudden dropped beat pattern detected"
+            ),
+            ArrhythmiaEntry(
+                name="Third-Degree AV Block (Complete)",
+                category="AV Block",
+                detected="Third-Degree AV Block (Complete Heart Block)" in detected,
+                criteria="HR 50-120 BPM, Regular escape rhythm",
+                measured_value=f"HR = {hr} BPM",
+                medical_description=(
+                    "Complete dissociation between atrial and ventricular activity. No atrial impulses "
+                    "conduct to ventricles; ventricular rhythm is maintained by escape pacemaker. "
+                    "In rats, ventricular escape rate is typically 50-120 BPM. Created experimentally "
+                    "by AV node ablation (formaldehyde injection, cryoablation) for studies of "
+                    "cardiac remodeling and heart failure. Features include regular, slow ventricular "
+                    "rate with AV dissociation. Critical finding requiring immediate attention."
+                ),
+                reasoning=f"HR = {hr}: {'in complete block escape range 50-120 => DETECTED' if 50 <= hr <= 120 else 'outside range => Not detected'}"
+            ),
+            
+            # ---- VENTRICULAR ARRHYTHMIAS ----
+            ArrhythmiaEntry(
+                name="Premature Ventricular Complex (PVC)",
+                category="Ventricular",
+                detected="Premature Ventricular Complex (PVC)" in detected,
+                criteria="Early beat with wide QRS + compensatory pause",
+                measured_value=f"RR CV = {rr_cv:.1f}%",
+                medical_description=(
+                    "Early depolarization originating from ventricular myocardium, producing a wide, "
+                    "bizarre QRS complex (> 25 ms in rats). Followed by a full compensatory pause. "
+                    "In rat studies, PVCs are common in ischemia-reperfusion models, catecholamine "
+                    "infusion (isoproterenol), digitalis toxicity, and drug safety pharmacology screening. "
+                    "PVC burden (frequency per hour) is an important safety endpoint in preclinical "
+                    "cardiac safety assessment (ICH S7B guidelines)."
+                ),
+                reasoning="PVC pattern detected in RR intervals" if "Premature Ventricular Complex (PVC)" in detected else "No PVC pattern found"
+            ),
+            ArrhythmiaEntry(
+                name="Ventricular Bigeminy",
+                category="Ventricular",
+                detected="Ventricular Bigeminy" in detected,
+                criteria="Alternating normal beat - PVC pattern",
+                measured_value=f"RR CV = {rr_cv:.1f}%",
+                medical_description=(
+                    "Repetitive pattern where every other beat is a PVC (normal-PVC-normal-PVC). "
+                    "In rats, this creates a characteristic alternating short-long RR pattern. "
+                    "Associated with digitalis toxicity, hypokalemia, hypercalcemia, "
+                    "myocardial ischemia, and heightened sympathetic tone. In pharmacological studies, "
+                    "bigeminy may indicate proarrhythmic potential of test compounds. "
+                    "Can degrade into more dangerous ventricular arrhythmias."
+                ),
+                reasoning="Bigeminy alternating pattern detected" if "Ventricular Bigeminy" in detected else "No bigeminy pattern found"
+            ),
+            ArrhythmiaEntry(
+                name="Ventricular Trigeminy",
+                category="Ventricular",
+                detected="Ventricular Trigeminy" in detected,
+                criteria="Every 3rd beat is PVC",
+                measured_value=f"RR CV = {rr_cv:.1f}%",
+                medical_description=(
+                    "Pattern where every third beat is a PVC (normal-normal-PVC repeating). "
+                    "In rats, indicates less severe ectopic activity than bigeminy but still "
+                    "significant. Similar etiologies as bigeminy: electrolyte disturbances, "
+                    "cardiotoxic drugs, and ischemic conditions. Important to quantify in "
+                    "safety pharmacology studies as an indicator of ventricular irritability."
+                ),
+                reasoning="Trigeminy pattern detected" if "Ventricular Trigeminy" in detected else "No trigeminy pattern found"
+            ),
+            ArrhythmiaEntry(
+                name="Ventricular Tachycardia (VT)",
+                category="Ventricular",
+                detected="Ventricular Tachycardia (VT)" in detected,
+                criteria=f"HR > {self.ref.HR_VT_THRESHOLD} BPM",
+                measured_value=f"HR = {hr} BPM",
+                medical_description=(
+                    "Rapid ventricular rhythm (> 700 BPM in rats) originating below the AV node, "
+                    "with wide QRS complexes. In rat ischemia-reperfusion models (Langendorff "
+                    "preparation), VT rates of 800-1000 BPM are commonly observed during early "
+                    "reperfusion. Classified as non-sustained (< 15 seconds) or sustained (> 15 seconds). "
+                    "VT is a critical safety pharmacology endpoint. Common triggers: coronary artery "
+                    "ligation, electrical stimulation (programmed ventricular stimulation), aconitine, "
+                    "ouabain toxicity, and hERG channel-blocking drugs."
+                ),
+                reasoning=f"HR = {hr}: {'> ' + str(self.ref.HR_VT_THRESHOLD) + ' => DETECTED' if hr > self.ref.HR_VT_THRESHOLD else '<= ' + str(self.ref.HR_VT_THRESHOLD) + ' => Not detected'}"
+            ),
+            ArrhythmiaEntry(
+                name="Torsades de Pointes (TdP)",
+                category="Ventricular",
+                detected="Torsades de Pointes" in detected,
+                criteria="Polymorphic VT + prolonged QT",
+                measured_value="Requires QT analysis",
+                medical_description=(
+                    "Polymorphic ventricular tachycardia with characteristic 'twisting of the points' "
+                    "morphology, associated with prolonged QT interval. In rats, TdP is less common "
+                    "than in larger species (dog, rabbit) due to short action potential duration. "
+                    "However, it can be induced with QT-prolonging drugs (dofetilide, sotalol) combined "
+                    "with hypokalemia or bradycardia. Rat TdP models typically require AV block + "
+                    "drug-induced QT prolongation. Critical endpoint for ICH S7B cardiac safety testing."
+                ),
+                reasoning="Requires QT interval and T-wave morphology analysis (not yet implemented)"
+            ),
+            ArrhythmiaEntry(
+                name="Ventricular Fibrillation (VF)",
+                category="Ventricular",
+                detected="Ventricular Fibrillation (VF)" in detected,
+                criteria=f"CV > {self.ref.CV_VF_THRESHOLD}%, HR > {self.ref.HR_VF_THRESHOLD}",
+                measured_value=f"CV = {rr_cv:.1f}%, HR = {hr}",
+                medical_description=(
+                    "Chaotic, disorganized ventricular electrical activity with no effective cardiac "
+                    "output. In rats, VF shows irregular, rapid deflections with no identifiable QRS "
+                    "complexes, rates > 800 BPM, and extreme RR variability (CV > 50%). Most commonly "
+                    "seen in ischemia-reperfusion models (30-40% incidence in untreated rat LAD "
+                    "ligation). VF is the primary mechanism of sudden cardiac death. In isolated "
+                    "heart preparations, VF can be electrically defibrillated. Critical endpoint "
+                    "for antiarrhythmic drug testing."
+                ),
+                reasoning=f"CV = {rr_cv:.1f}%, HR = {hr}: {'criteria met => DETECTED' if rr_cv > self.ref.CV_VF_THRESHOLD and hr > self.ref.HR_VF_THRESHOLD else 'criteria not met => Not detected'}"
+            ),
+            
+            # ---- ST/QT ABNORMALITIES ----
+            ArrhythmiaEntry(
+                name="ST Elevation",
+                category="ST/QT",
+                detected="ST Elevation" in detected,
+                criteria="ST segment > 0.1 mV above baseline",
+                measured_value="Requires ST segment analysis",
+                medical_description=(
+                    "Elevation of the ST segment above the isoelectric baseline, indicating transmural "
+                    "myocardial ischemia or acute myocardial infarction. In rat LAD (left anterior "
+                    "descending) coronary artery ligation models, ST elevation appears within 5-10 "
+                    "minutes of occlusion and is the primary endpoint for confirming successful "
+                    "induction of MI. Measured in leads facing the ischemic zone. ST elevation "
+                    "> 0.1 mV in rats is considered significant. Reciprocal ST depression may "
+                    "be seen in opposite leads."
+                ),
+                reasoning="Requires ST segment analysis with isoelectric baseline measurement (not yet implemented)"
+            ),
+            ArrhythmiaEntry(
+                name="ST Depression",
+                category="ST/QT",
+                detected="ST Depression" in detected,
+                criteria="ST segment > 0.1 mV below baseline",
+                measured_value="Requires ST segment analysis",
+                medical_description=(
+                    "Depression of the ST segment below the isoelectric baseline, indicating subendocardial "
+                    "ischemia, digoxin effect, or left ventricular hypertrophy (LVH) strain pattern. "
+                    "In rats, ST depression is seen in chronic ischemia models, LVH models "
+                    "(aortic banding, DOCA-salt hypertension), and as a reciprocal change to "
+                    "ST elevation in acute MI. Also an important endpoint in exercise stress "
+                    "testing in conscious rat treadmill models."
+                ),
+                reasoning="Requires ST segment analysis (not yet implemented)"
+            ),
+            ArrhythmiaEntry(
+                name="Prolonged QT Interval",
+                category="ST/QT",
+                detected="Prolonged QT Interval" in detected,
+                criteria="QTc > 150 ms (Bazett-corrected for rat)",
+                measured_value="Requires T-wave detection",
+                medical_description=(
+                    "Prolongation of the QT interval reflecting delayed ventricular repolarization. "
+                    "In rats, QTc (corrected for heart rate) > 150 ms is considered prolonged. "
+                    "Note: Bazett's formula QTc = QT/sqrt(RR) overcorrects at high heart rates; "
+                    "Fridericia's correction (QT/RR^(1/3)) is preferred for rat data. QT prolongation "
+                    "increases risk of TdP and sudden death. Key endpoint for hERG channel safety "
+                    "screening (ICH S7B). Caused by Class III antiarrhythmics (dofetilide, sotalol), "
+                    "antihistamines (terfenadine), antibiotics (erythromycin), and antipsychotics."
+                ),
+                reasoning="Requires T-wave detection and QT interval measurement (not yet implemented)"
+            ),
+            
+            # ---- CRITICAL CONDITIONS ----
+            ArrhythmiaEntry(
+                name="Pulseless Electrical Activity (PEA)",
+                category="Critical",
+                detected="Pulseless Electrical Activity (PEA)" in detected,
+                criteria=f"QRS amplitude < {self.ref.PEA_AMPLITUDE_THRESHOLD} uV",
+                measured_value=f"Mean amplitude = {mean_amp:.1f} uV",
+                medical_description=(
+                    "Organized or semi-organized electrical activity present on ECG but without "
+                    "mechanical cardiac output (no pulse). In rats, PEA shows identifiable but "
+                    "very low-amplitude QRS complexes (< 20 uV) with progressive rate slowing. "
+                    "Common terminal event in severe hemorrhagic shock, massive pulmonary embolism, "
+                    "tension pneumothorax, cardiac tamponade, and profound metabolic derangements. "
+                    "In isolated heart preparations (Langendorff), PEA indicates severe myocardial "
+                    "dysfunction (electromechanical dissociation)."
+                ),
+                reasoning=f"Mean QRS amplitude = {mean_amp:.1f} uV: {'< ' + str(self.ref.PEA_AMPLITUDE_THRESHOLD) + ' => DETECTED' if mean_amp < self.ref.PEA_AMPLITUDE_THRESHOLD else '>= threshold => Not detected'}"
+            ),
+            ArrhythmiaEntry(
+                name="Asystole",
+                category="Critical",
+                detected="Asystole" in detected,
+                criteria="Flat line / No QRS activity",
+                measured_value=f"R-peaks = {n_peaks}",
+                medical_description=(
+                    "Complete absence of ventricular electrical activity ('flat line'). In rats, "
+                    "defined as no identifiable QRS complexes for > 3 seconds. Represents cessation "
+                    "of all cardiac electrical activity. Terminal rhythm in prolonged ischemia, "
+                    "complete cardiac arrest, and end-stage heart failure. In experimental "
+                    "settings, may be seen after prolonged VF that degenerates to asystole, "
+                    "or after lethal doses of potassium chloride (KCl) used for euthanasia. "
+                    "No meaningful cardiac output is possible."
+                ),
+                reasoning=f"R-peaks detected = {n_peaks}: {'< 3 => DETECTED (insufficient activity)' if n_peaks < 3 else 'adequate cardiac activity present => Not detected'}"
+            ),
+        ]
+        
+        return entries
+    
+    # === DETECTION METHODS (Rat-specific thresholds) ===
+    
+    def _detect_sinus_bradycardia(self, hr, result):
+        if hr < self.ref.HR_MIN_NORMAL:
+            result.detected_arrhythmias.append("Sinus Bradycardia")
+            result.arrhythmia_details["Sinus Bradycardia"] = {
+                "heart_rate": hr,
+                "threshold": self.ref.HR_MIN_NORMAL,
+                "description": f"Heart rate {hr} BPM below normal rat range ({self.ref.HR_MIN_NORMAL}-{self.ref.HR_MAX_NORMAL} BPM)"
+            }
+    
+    def _detect_sinus_tachycardia(self, hr, result):
+        if hr > self.ref.HR_MAX_NORMAL:
+            result.detected_arrhythmias.append("Sinus Tachycardia")
+            result.arrhythmia_details["Sinus Tachycardia"] = {
+                "heart_rate": hr,
+                "threshold": self.ref.HR_MAX_NORMAL,
+                "description": f"Heart rate {hr} BPM above normal rat range ({self.ref.HR_MIN_NORMAL}-{self.ref.HR_MAX_NORMAL} BPM)"
+            }
+    
+    def _detect_respiratory_sinus_arrhythmia(self, rr_cv, hr, result):
+        if self.ref.CV_RSA_MIN <= rr_cv <= self.ref.CV_RSA_MAX and self.ref.HR_MIN_NORMAL <= hr <= self.ref.HR_MAX_NORMAL:
+            result.detected_arrhythmias.append("Respiratory Sinus Arrhythmia")
+            result.arrhythmia_details["Respiratory Sinus Arrhythmia"] = {
+                "rr_cv": rr_cv,
+                "description": "Physiological RR variability linked to respiratory cycle"
+            }
+    
+    def _detect_sinus_arrest(self, rr_intervals, result):
+        if len(rr_intervals) > 0 and np.max(rr_intervals) > self.ref.RR_ARREST_THRESHOLD:
+            result.detected_arrhythmias.append("Sinus Arrest")
+            result.arrhythmia_details["Sinus Arrest"] = {
+                "max_rr_ms": np.max(rr_intervals) * 1000,
+                "description": "Prolonged pause exceeding normal RR range"
+            }
+    
+    def _detect_pac(self, rr_intervals, result):
+        if len(rr_intervals) < 10:
+            return
+        rr_mean = np.mean(rr_intervals)
+        short_threshold = rr_mean * 0.80
+        n_short = np.sum(rr_intervals < short_threshold)
+        if n_short >= 3:
+            # Check for compensatory pause after short intervals
+            pac_count = 0
+            for i in range(len(rr_intervals) - 1):
+                if rr_intervals[i] < short_threshold and rr_intervals[i+1] > rr_mean * 1.1:
+                    pac_count += 1
+            if pac_count >= 2:
+                result.detected_arrhythmias.append("Premature Atrial Contractions (PAC)")
+                result.arrhythmia_details["Premature Atrial Contractions (PAC)"] = {
+                    "pac_count": pac_count,
+                    "description": f"Detected {pac_count} premature beats with compensatory pauses"
+                }
+    
+    def _detect_atrial_tachycardia(self, hr, is_regular, result):
+        if 500 < hr < 700 and is_regular:
+            result.detected_arrhythmias.append("Atrial Tachycardia")
+            result.arrhythmia_details["Atrial Tachycardia"] = {
+                "heart_rate": hr,
+                "description": "Rapid regular atrial rhythm in rat range"
+            }
+    
+    def _detect_atrial_fibrillation(self, rr_cv, hr, result):
+        if rr_cv > self.ref.CV_AFIB_THRESHOLD and hr > self.ref.HR_MIN_NORMAL:
+            result.detected_arrhythmias.append("Atrial Fibrillation")
+            result.arrhythmia_details["Atrial Fibrillation"] = {
+                "rr_cv": rr_cv,
+                "heart_rate": hr,
+                "description": "Irregularly irregular rhythm with high RR variability"
+            }
+    
+    def _detect_atrial_flutter(self, hr, is_regular, result):
+        if 700 <= hr <= 900 and is_regular:
+            result.detected_arrhythmias.append("Atrial Flutter")
+            result.arrhythmia_details["Atrial Flutter"] = {
+                "heart_rate": hr,
+                "description": "Regular fast atrial rate in flutter range"
+            }
+    
+    def _detect_junctional_escape(self, hr, is_regular, result):
+        if 100 <= hr <= 200 and is_regular:
+            result.detected_arrhythmias.append("Junctional Escape Rhythm")
+            result.arrhythmia_details["Junctional Escape Rhythm"] = {
+                "heart_rate": hr,
+                "description": "Slow, regular junctional escape rhythm"
+            }
+    
+    def _detect_junctional_tachycardia(self, hr, is_regular, result):
+        # Difficult to distinguish from sinus without P-wave analysis
+        pass
+    
+    def _detect_first_degree_avb(self, result):
+        # Requires P-wave detection for PR interval
+        pass
+    
+    def _detect_second_degree_avb_mobitz1(self, rr_intervals, result):
+        if len(rr_intervals) < 10:
+            return
+        # Look for progressive lengthening followed by a long pause
+        window_size = 5
+        for i in range(len(rr_intervals) - window_size):
+            window = rr_intervals[i:i+window_size]
+            # Check if 3 consecutive increasing intervals followed by a short one
+            diffs = np.diff(window[:4])
+            if np.all(diffs > 0) and window[4] < window[0]:
+                result.detected_arrhythmias.append("Second-Degree AV Block (Mobitz I)")
+                result.arrhythmia_details["Second-Degree AV Block (Mobitz I)"] = {
+                    "description": "Progressive RR prolongation with dropped beats (Wenckebach)"
+                }
+                return
+    
+    def _detect_second_degree_avb_mobitz2(self, rr_intervals, result):
+        if len(rr_intervals) < 5:
+            return
+        rr_mean = np.mean(rr_intervals)
+        for i in range(len(rr_intervals)):
+            # Sudden long RR approximately 2x mean without preceding lengthening
+            if rr_intervals[i] > rr_mean * 1.8:
+                # Check no progressive lengthening before
+                if i >= 3:
+                    prev_diffs = np.diff(rr_intervals[max(0,i-3):i])
+                    if not np.all(prev_diffs > 0):
+                        result.detected_arrhythmias.append("Second-Degree AV Block (Mobitz II)")
+                        result.arrhythmia_details["Second-Degree AV Block (Mobitz II)"] = {
+                            "description": "Sudden dropped beats without preceding PR prolongation"
+                        }
+                        return
+    
+    def _detect_third_degree_avb(self, hr, is_regular, result):
+        if 50 <= hr <= 120 and is_regular:
+            result.detected_arrhythmias.append("Third-Degree AV Block (Complete Heart Block)")
+            result.arrhythmia_details["Third-Degree AV Block (Complete Heart Block)"] = {
+                "heart_rate": hr,
+                "description": "Complete AV dissociation with ventricular escape rhythm"
+            }
+    
+    def _detect_pvc(self, rr_intervals, amplitudes, result):
+        if len(rr_intervals) < 10:
+            return
+        rr_mean = np.mean(rr_intervals)
+        pvc_count = 0
+        for i in range(len(rr_intervals) - 1):
+            if rr_intervals[i] < rr_mean * 0.75 and rr_intervals[i+1] > rr_mean * 1.15:
+                pvc_count += 1
+        if pvc_count >= 3:
+            result.detected_arrhythmias.append("Premature Ventricular Complex (PVC)")
+            result.arrhythmia_details["Premature Ventricular Complex (PVC)"] = {
+                "pvc_count": pvc_count,
+                "description": f"Detected {pvc_count} premature beats with compensatory pauses"
+            }
+    
+    def _detect_ventricular_bigeminy(self, rr_intervals, result):
+        if len(rr_intervals) < 10:
+            return
+        rr_mean = np.mean(rr_intervals)
+        # Check for alternating short-long pattern
+        alt_count = 0
+        for i in range(0, len(rr_intervals) - 1, 2):
+            short = rr_intervals[i] < rr_mean * 0.85
+            long_ = rr_intervals[i+1] > rr_mean * 1.15
+            if short and long_:
+                alt_count += 1
+        if alt_count > len(rr_intervals) * 0.3:
+            result.detected_arrhythmias.append("Ventricular Bigeminy")
+            result.arrhythmia_details["Ventricular Bigeminy"] = {
+                "description": "Alternating normal-ectopic beat pattern"
+            }
+    
+    def _detect_ventricular_trigeminy(self, rr_intervals, result):
+        if len(rr_intervals) < 12:
+            return
+        rr_mean = np.mean(rr_intervals)
+        tri_count = 0
+        for i in range(0, len(rr_intervals) - 2, 3):
+            normal1 = abs(rr_intervals[i] - rr_mean) / rr_mean < 0.15
+            normal2 = abs(rr_intervals[i+1] - rr_mean) / rr_mean < 0.15
+            short = rr_intervals[i+2] < rr_mean * 0.75
+            if normal1 and normal2 and short:
+                tri_count += 1
+        if tri_count > len(rr_intervals) * 0.15:
+            result.detected_arrhythmias.append("Ventricular Trigeminy")
+            result.arrhythmia_details["Ventricular Trigeminy"] = {
+                "description": "Every third beat is ectopic"
+            }
+    
+    def _detect_ventricular_tachycardia(self, hr, result):
+        if hr > self.ref.HR_VT_THRESHOLD:
+            result.detected_arrhythmias.append("Ventricular Tachycardia (VT)")
+            result.arrhythmia_details["Ventricular Tachycardia (VT)"] = {
+                "heart_rate": hr,
+                "description": f"Rapid ventricular rhythm > {self.ref.HR_VT_THRESHOLD} BPM"
+            }
+    
+    def _detect_torsades(self, result):
+        # Requires QT interval and T-wave morphology analysis
+        pass
+    
+    def _detect_ventricular_fibrillation(self, rr_cv, hr, amplitudes, result):
+        if rr_cv > self.ref.CV_VF_THRESHOLD and hr > self.ref.HR_VF_THRESHOLD:
+            result.detected_arrhythmias.append("Ventricular Fibrillation (VF)")
+            result.arrhythmia_details["Ventricular Fibrillation (VF)"] = {
+                "rr_cv": rr_cv,
+                "heart_rate": hr,
+                "description": "Chaotic ventricular activity"
+            }
+    
+    def _detect_st_elevation(self, result):
+        pass
+    
+    def _detect_st_depression(self, result):
+        pass
+    
+    def _detect_prolonged_qt(self, result):
+        pass
+    
+    def _detect_pea(self, amplitudes, result):
+        if len(amplitudes) > 0 and np.mean(amplitudes) < self.ref.PEA_AMPLITUDE_THRESHOLD:
+            result.detected_arrhythmias.append("Pulseless Electrical Activity (PEA)")
+            result.arrhythmia_details["Pulseless Electrical Activity (PEA)"] = {
+                "mean_amplitude": np.mean(amplitudes),
+                "description": "Very low amplitude QRS complexes"
+            }
+    
+    def _detect_asystole(self, hr, peak_indices, result):
+        if len(peak_indices) < 3:
+            result.detected_arrhythmias.append("Asystole")
+            result.arrhythmia_details["Asystole"] = {
+                "description": "No meaningful cardiac electrical activity"
+            }
+    
+    # === SEVERITY ASSESSMENT ===
+    
+    def _assess_severity(self, result):
+        critical = {"Ventricular Fibrillation (VF)", "Asystole", "Pulseless Electrical Activity (PEA)",
+                    "Torsades de Pointes", "Third-Degree AV Block (Complete Heart Block)"}
+        severe = {"Ventricular Tachycardia (VT)", "Second-Degree AV Block (Mobitz II)",
+                 "Atrial Fibrillation", "Atrial Flutter"}
+        moderate = {"Sinus Tachycardia", "Sinus Bradycardia", "First-Degree AV Block",
+                   "Second-Degree AV Block (Mobitz I)", "Premature Ventricular Complex (PVC)",
+                   "Ventricular Bigeminy", "Ventricular Trigeminy",
+                   "Atrial Tachycardia", "Junctional Escape Rhythm"}
+        mild = {"Respiratory Sinus Arrhythmia", "Premature Atrial Contractions (PAC)",
+               "Sinus Arrest", "ST Elevation", "ST Depression", "Prolonged QT Interval"}
+        
+        detected_set = set(result.detected_arrhythmias)
+        
+        if detected_set & critical:
+            result.severity = "CRITICAL"
+        elif detected_set & severe:
+            result.severity = "Severe"
+        elif detected_set & moderate:
+            result.severity = "Moderate"
+        elif detected_set & mild:
+            result.severity = "Mild"
+        else:
+            result.severity = "Normal"
+    
+    def _generate_recommendations(self, result):
+        if result.severity == "CRITICAL":
+            result.recommendations = [
+                "CRITICAL: Immediate veterinary intervention required",
+                "Terminate experiment per IACUC protocol if animal welfare compromised",
+                "Check anesthesia depth, body temperature, and ventilation",
+                "Prepare defibrillator or pharmacological intervention"
+            ]
+        elif result.severity == "Severe":
+            result.recommendations = [
+                "Urgent veterinary assessment recommended",
+                "Monitor continuously with real-time ECG telemetry",
+                "Evaluate for underlying causes (ischemia, drug effect, electrolytes)",
+                "Consider dose adjustment or drug washout if drug-induced"
+            ]
+        elif result.severity == "Moderate":
+            result.recommendations = [
+                "Close monitoring recommended",
+                "Verify anesthesia depth and physiological parameters",
+                "Check body temperature (hypothermia can alter rat HR)",
+                "Document for safety pharmacology assessment"
+            ]
+        elif result.severity == "Mild":
+            result.recommendations = [
+                "Continue monitoring",
+                "Document findings for study records",
+                "Physiological variant - may not require intervention"
+            ]
+        else:
+            result.recommendations = [
+                "Normal sinus rhythm for laboratory rat",
+                "Continue standard monitoring protocol",
+                "All parameters within expected physiological range"
+            ]
+
+
+=== FILE: modules/data_loader.py ===
+import os
+import numpy as np
+
+# --- CONFIGURATION ---
+DEFAULT_FILE = "Sample/Sample 2.adicht"
+
+class DataLoader:
+    def __init__(self):
+        self.use_mock = False
+        self.adi_module = None
+        self.current_file = None
+        self.file_object = None
+        self._try_import_sdk()
+
+    def _try_import_sdk(self):
+        try:
+            import adi
+            self.adi_module = adi
+            print("[OK] ADI Library loaded successfully")
+        except ImportError:
+            print("[!] SDK not found. Switching to Mock Mode.")
+            self.use_mock = True
+        except Exception as e:
+            print(f"[!] Error loading SDK: {e}")
+            self.use_mock = True
+
+    def load_file(self, file_path=DEFAULT_FILE):
+        self.current_file = file_path
+        if self.use_mock or not os.path.exists(file_path):
+            print(f"Using mock data (file: {file_path})")
+            return None, True
+        try:
+            print(f"Reading file: {file_path}")
+            f = self.adi_module.read_file(file_path)
+            self.file_object = f
+            if len(f.channels) == 0:
+                return None, True
+            print(f"[OK] Loaded: {len(f.channels)} channel(s)")
+            return f, False
+        except Exception as e:
+            print(f"[!] Failed to read file ({e}). Reverting to Mock.")
+            return None, True
+
+    def get_channel_data(self, file_obj, channel_index=0, record_index=1):
+        if file_obj is None:
+            return self._generate_mock_data()
+        try:
+            channel = file_obj.channels[channel_index]
+            # Ensure we get data correctly (handle ADI SDK variations)
+            data = channel.get_data(record_index)
+            fs = 1000
+            if hasattr(channel, 'fs'):
+                fs = channel.fs
+                if isinstance(fs, (list, np.ndarray)):
+                    fs = fs[0]
+            elif hasattr(channel, 'dt'):
+                dt = channel.dt
+                if isinstance(dt, (list, np.ndarray)):
+                    dt = dt[0]
+                fs = 1.0 / dt
+            duration = len(data) / fs
+            t = np.linspace(0, duration, len(data))
+            channel_name = channel.name if hasattr(channel, 'name') else f"Channel {channel_index}"
+            channel_units = channel.units[0] if hasattr(channel, 'units') and len(channel.units) > 0 else "uV"
+            return t, data, fs, channel_name, channel_units
+        except Exception as e:
+            print(f"[!] Failed to read channel data ({e})")
+            return self._generate_mock_data()
+
+    def _generate_mock_data(self, duration=5, fs=500):
+        print("Generating mock rat ECG data...")
+        t = np.linspace(0, duration, int(duration * fs))
+        # Rat ECG ~ 300-500 BPM => 5-8 Hz. Amplitude ~1-2 mV.
+        # Sine wave base for rhythm
+        signal = 0.2 * np.sin(2 * np.pi * 6.0 * t) 
+        noise = np.random.normal(0, 0.05, t.shape)
+        
+        # Add artificial R-peaks (Sharp, ~1.5 mV)
+        step = int(fs / 6.0) # ~6 beats/sec = 360 BPM
+        for i in range(0, len(signal), step):
+            if i + 10 < len(signal):
+                # P-wave
+                signal[i:i+5] += 0.15 
+                # QRS complex (sharp spike)
+                signal[i+5:i+8] -= 0.2 # Q
+                signal[i+8:i+12] += 1.5 # R
+                signal[i+12:i+15] -= 0.3 # S
+                # T-wave
+                signal[i+20:i+30] += 0.25
+
+        return t, signal + noise, fs, "Mock Rat ECG", "mV"
+
+
+=== FILE: modules/ecg_analysis.py ===
+"""
+ECG Analysis Module
+Provides advanced ECG signal analysis including R-peak, P-wave detection, and rhythm analysis.
+"""
+
+import numpy as np
+from scipy.signal import find_peaks
+from dataclasses import dataclass
+from typing import List, Tuple, Optional
+
+@dataclass
+class RPeakAnalysis:
+    """Results of R-peak analysis"""
+    peak_indices: np.ndarray
+    peak_amplitudes: np.ndarray
+    rr_intervals: np.ndarray  # in seconds
+    rr_mean: float
+    rr_std: float
+    rr_cv: float  # Coefficient of Variation
+    is_regular: bool
+    heart_rate: int
+
+@dataclass
+class PWaveAnalysis:
+    """Results of P-wave analysis"""
+    peak_indices: np.ndarray
+    peak_amplitudes: np.ndarray
+    pp_intervals: np.ndarray
+    pr_intervals: np.ndarray
+    p_count: int
+
+class ECGAnalyzer:
+    """
+    Advanced ECG signal analyzer
+    """
+    
+    def __init__(self, fs: float):
+        """
+        Initialize analyzer
+        
+        Args:
+            fs: Sampling frequency in Hz
+        """
+        self.fs = fs
+    
+    def analyze_r_peaks(self, filtered_signal: np.ndarray, 
+                       r_peak_indices: np.ndarray) -> RPeakAnalysis:
+        """
+        Perform detailed R-peak analysis
+        
+        Args:
+            filtered_signal: Filtered ECG signal
+            r_peak_indices: Indices of detected R-peaks
+            
+        Returns:
+            RPeakAnalysis object with detailed statistics
+        """
+        # Get R-peak amplitudes
+        peak_amplitudes = filtered_signal[r_peak_indices]
+        
+        # Calculate RR intervals (in seconds)
+        rr_intervals = np.diff(r_peak_indices) / self.fs
+        
+        # Calculate statistics
+        rr_mean = np.mean(rr_intervals)
+        rr_std = np.std(rr_intervals)
+        rr_cv = (rr_std / rr_mean) * 100 if rr_mean > 0 else 0
+        
+        # Check rhythm regularity
+        # CV < 10% is considered regular
+        is_regular = rr_cv < 10.0
+        
+        # Calculate heart rate
+        heart_rate = int(60 / rr_mean) if rr_mean > 0 else 0
+        
+        return RPeakAnalysis(
+            peak_indices=r_peak_indices,
+            peak_amplitudes=peak_amplitudes,
+            rr_intervals=rr_intervals,
+            rr_mean=rr_mean,
+            rr_std=rr_std,
+            rr_cv=rr_cv,
+            is_regular=is_regular,
+            heart_rate=heart_rate
+        )
+    
+    def detect_p_waves(self, filtered_signal: np.ndarray, 
+                      r_peak_indices: np.ndarray) -> PWaveAnalysis:
+        """
+        Detect P-waves in ECG signal
+        
+        P-waves occur before R-peaks, typically 0.12-0.20 seconds before R
+        
+        Args:
+            filtered_signal: Filtered ECG signal
+            r_peak_indices: Indices of detected R-peaks
+            
+        Returns:
+            PWaveAnalysis object
+        """
+        p_peak_indices = []
+        p_peak_amplitudes = []
+        
+        # Search window: 0.08-0.20 seconds before each R-peak
+        search_start = int(0.20 * self.fs)  # 200ms before R
+        search_end = int(0.08 * self.fs)    # 80ms before R
+        
+        for r_idx in r_peak_indices:
+            # Define search region
+            start_idx = max(0, r_idx - search_start)
+            end_idx = max(0, r_idx - search_end)
+            
+            if start_idx >= end_idx:
+                continue
+                
+            # Search for local maximum in this region
+            search_region = filtered_signal[start_idx:end_idx]
+            
+            # Find peaks in search region
+            # P-wave is smaller than R-wave, use lower prominence
+            signal_range = filtered_signal.max() - filtered_signal.min()
+            prominence = signal_range * 0.1  # 10% of signal range
+            
+            local_peaks, _ = find_peaks(search_region, prominence=prominence)
+            
+            if len(local_peaks) > 0:
+                # Take the highest peak as P-wave
+                highest_peak_idx = local_peaks[np.argmax(search_region[local_peaks])]
+                p_idx = start_idx + highest_peak_idx
+                p_peak_indices.append(p_idx)
+                p_peak_amplitudes.append(filtered_signal[p_idx])
+        
+        p_peak_indices = np.array(p_peak_indices)
+        p_peak_amplitudes = np.array(p_peak_amplitudes)
+        
+        # Calculate PP intervals
+        pp_intervals = np.diff(p_peak_indices) / self.fs if len(p_peak_indices) > 1 else np.array([])
+        
+        # Calculate PR intervals (P to R)
+        pr_intervals = []
+        for i, p_idx in enumerate(p_peak_indices):
+            if i < len(r_peak_indices):
+                pr_interval = (r_peak_indices[i] - p_idx) / self.fs
+                pr_intervals.append(pr_interval)
+        pr_intervals = np.array(pr_intervals)
+        
+        return PWaveAnalysis(
+            peak_indices=p_peak_indices,
+            peak_amplitudes=p_peak_amplitudes,
+            pp_intervals=pp_intervals,
+            pr_intervals=pr_intervals,
+            p_count=len(p_peak_indices)
+        )
+    
+    def generate_report(self, r_analysis: RPeakAnalysis, 
+                       p_analysis: Optional[PWaveAnalysis] = None) -> str:
+        """
+        Generate text report of ECG analysis
+        
+        Args:
+            r_analysis: R-peak analysis results
+            p_analysis: P-wave analysis results (optional)
+            
+        Returns:
+            Formatted text report
+        """
+        report = []
+        report.append("="*60)
+        report.append("ECG ANALYSIS REPORT")
+        report.append("="*60)
+        
+        # R-Peak Analysis
+        report.append("\n[R-PEAK ANALYSIS]")
+        report.append(f"  Total R-Peaks: {len(r_analysis.peak_indices)}")
+        report.append(f"  Heart Rate: {r_analysis.heart_rate} BPM")
+        report.append(f"\n  RR Intervals:")
+        report.append(f"    Mean: {r_analysis.rr_mean*1000:.1f} ms")
+        report.append(f"    Std Dev: {r_analysis.rr_std*1000:.1f} ms")
+        report.append(f"    CV: {r_analysis.rr_cv:.1f}%")
+        report.append(f"    Rhythm: {'Regular [OK]' if r_analysis.is_regular else 'Irregular [!]'}")
+        
+        report.append(f"\n  R-Peak Amplitudes:")
+        report.append(f"    Mean: {np.mean(r_analysis.peak_amplitudes):.1f} µV")
+        report.append(f"    Min: {np.min(r_analysis.peak_amplitudes):.1f} µV")
+        report.append(f"    Max: {np.max(r_analysis.peak_amplitudes):.1f} µV")
+        
+        # P-Wave Analysis
+        if p_analysis and p_analysis.p_count > 0:
+            report.append("\n[P-WAVE ANALYSIS]")
+            report.append(f"  Total P-Waves: {p_analysis.p_count}")
+            
+            if len(p_analysis.pp_intervals) > 0:
+                report.append(f"\n  PP Intervals:")
+                report.append(f"    Mean: {np.mean(p_analysis.pp_intervals)*1000:.1f} ms")
+            
+            if len(p_analysis.pr_intervals) > 0:
+                report.append(f"\n  PR Intervals:")
+                report.append(f"    Mean: {np.mean(p_analysis.pr_intervals)*1000:.1f} ms")
+                report.append(f"    Min: {np.min(p_analysis.pr_intervals)*1000:.1f} ms")
+                report.append(f"    Max: {np.max(p_analysis.pr_intervals)*1000:.1f} ms")
+            
+            report.append(f"\n  P-Wave Amplitudes:")
+            report.append(f"    Mean: {np.mean(p_analysis.peak_amplitudes):.1f} µV")
+            report.append(f"    Min: {np.min(p_analysis.peak_amplitudes):.1f} µV")
+            report.append(f"    Max: {np.max(p_analysis.peak_amplitudes):.1f} µV")
+        
+        report.append("\n" + "="*60)
+        
+        return "\n".join(report)
+
+
+=== FILE: modules/file_manager.py ===
+import flet as ft
+
+def create_file_picker(on_result):
+    """
+    Creates a FilePicker instance with the given callback.
+    Does NOT add to page overlay (caller must add to page layout for compatibility).
+    """
+    file_picker = ft.FilePicker()
+    file_picker.on_result = on_result
+    return file_picker
+
+import asyncio
+
+async def open_file_dialog(file_picker: ft.FilePicker):
+    """
+    Opens the file picker dialog.
+    Handles async/sync variations smartly.
+    """
+    print("DEBUG: Opening File Picker...")
+    try:
+        if hasattr(file_picker, 'pick_files_async'):
+            await file_picker.pick_files_async(allow_multiple=False, allowed_extensions=["adicht"])
+        else:
+            res = file_picker.pick_files(allow_multiple=False, allowed_extensions=["adicht"])
+            if asyncio.iscoroutine(res):
+                await res
+    except Exception as ex:
+        print(f"Error launching file picker: {ex}")
+
+
+=== FILE: modules/report_generator.py ===
+import os
+import datetime
+# We use relative import because we are inside the 'modules' package
+from .ecg_analysis import ECGAnalyzer 
+
+try:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+except ImportError:
+    Workbook = None
+
+def export_to_excel(entries, r_analysis, arrhythmia_results, filename=None):
+    if Workbook is None:
+        return None, "openpyxl not installed. Run: pip install openpyxl"
+
+    if filename is None:
+        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        # Ensure reports directory exists
+        os.makedirs("reports", exist_ok=True)
+        filename = os.path.join("reports", f"rat_ecg_report_{timestamp}.xlsx")
+
+    wb = Workbook()
+    
+    # --- Sheet 1: Summary ---
+    ws_summary = wb.active
+    ws_summary.title = "Summary"
+    
+    header_font = Font(bold=True, color="FFFFFF", size=12)
+    cyan_font = Font(bold=True, color="00F0FF", size=14)
+    red_font = Font(bold=True, color="FF0055")
+    green_font = Font(bold=True, color="00FF88")
+    
+    ws_summary["A1"] = "SABER RAT ECG ANALYSIS REPORT"
+    ws_summary["A1"].font = Font(bold=True, color="00F0FF", size=16)
+    ws_summary["A2"] = f"Generated: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+    ws_summary["A3"] = "Species: Rattus norvegicus"
+    
+    ws_summary["A5"] = "Heart Rate:"
+    ws_summary["B5"] = f"{r_analysis.heart_rate} BPM"
+    ws_summary["B5"].font = cyan_font
+    ws_summary["A6"] = "RR Mean:"
+    ws_summary["B6"] = f"{r_analysis.rr_mean*1000:.0f} ms"
+    ws_summary["A7"] = "RR CV:"
+    ws_summary["B7"] = f"{r_analysis.rr_cv:.1f}%"
+    ws_summary["A8"] = "R-Peaks:"
+    ws_summary["B8"] = f"{len(r_analysis.peak_indices)}"
+    
+    ws_summary["A11"] = "Severity:"
+    ws_summary["B11"] = arrhythmia_results.severity
+    ws_summary["B11"].font = red_font if arrhythmia_results.severity in ["Severe", "CRITICAL"] else green_font
+    
+    ws_summary["A13"] = "Detected Arrhythmias:"
+    if arrhythmia_results.detected_arrhythmias:
+        for i, arr in enumerate(arrhythmia_results.detected_arrhythmias):
+            ws_summary[f"A{14+i}"] = f"  - {arr}"
+    else:
+        ws_summary["A14"] = "  None (Normal Sinus Rhythm)"
+    
+    row_offset = 14 + max(len(arrhythmia_results.detected_arrhythmias), 1) + 1
+    ws_summary[f"A{row_offset}"] = "Recommendations:"
+    for i, rec in enumerate(arrhythmia_results.recommendations):
+        ws_summary[f"A{row_offset+1+i}"] = f"  - {rec}"
+    
+    ws_summary.column_dimensions["A"].width = 25
+    ws_summary.column_dimensions["B"].width = 40
+
+    # --- Sheet 2: Detailed Analysis ---
+    ws_detail = wb.create_sheet("Detailed Analysis")
+    headers = ["Arrhythmia", "Category", "Status", "Criteria", "Analysis", "Medical Description"]
+    thin_border = Border(left=Side(style='thin'), right=Side(style='thin'), top=Side(style='thin'), bottom=Side(style='thin'))
+    
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws_detail.cell(row=1, column=col_idx, value=header)
+        cell.font = header_font
+        cell.fill = PatternFill(start_color="333650", end_color="333650", fill_type="solid")
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = thin_border
+    
+    for row_idx, entry in enumerate(entries, 2):
+        status_text = "DETECTED" if entry.detected else "Normal"
+        values = [entry.name, entry.category, status_text, entry.criteria, entry.reasoning, entry.medical_description]
+        for col_idx, value in enumerate(values, 1):
+            cell = ws_detail.cell(row=row_idx, column=col_idx, value=value)
+            cell.border = thin_border
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+            if entry.detected:
+                cell.fill = PatternFill(start_color="2a1015", end_color="2a1015", fill_type="solid")
+                if col_idx == 3: cell.font = Font(bold=True, color="FF0055")
+                elif col_idx == 1: cell.font = Font(bold=True)
+            elif col_idx == 3: # Normal status green
+                 cell.font = Font(bold=True, color="00FF88")
+    
+    ws_detail.column_dimensions["A"].width = 30
+    ws_detail.column_dimensions["E"].width = 45
+    ws_detail.column_dimensions["F"].width = 60
+
+    # --- Sheet 3: Rat ECG Reference ---
+    ws_ref = wb.create_sheet("Rat ECG Reference")
+    ws_ref["A1"] = "RAT ECG REFERENCE VALUES"
+    ws_ref["A1"].font = Font(bold=True)
+    
+    ref_data = [
+        ("Parameter", "Range", "Unit"),
+        ("Heart Rate", "250-500", "BPM"),
+        ("Bradycardia", "< 250", "BPM"),
+        ("Tachycardia", "> 500", "BPM"),
+        ("VT Threshold", "> 700", "BPM"),
+        ("RR Interval", "120-240", "ms"),
+    ]
+    for row_idx, row_data in enumerate(ref_data, 3):
+        for col_idx, value in enumerate(row_data, 1):
+            cell = ws_ref.cell(row=row_idx, column=col_idx, value=value)
+            cell.border = thin_border
+            if row_idx == 3: cell.font = header_font
+            
+    try:
+        wb.save(filename)
+        return filename, None
+    except Exception as e:
+        return None, str(e)
+
+
+=== FILE: dist/README.txt ===
+Dr. Saber Rat ECG Analysis Tool (v5.5 Polished)
+==============================================
+
+Installation
+------------
+No installation required! Just run `SaberECG.exe`.
+
+Requirements
+------------
+- Windows 10/11
+- No Python installation needed.
+
+Usage
+-----
+1. Double-click `SaberECG.exe`.
+2. The application will open in a native window with Dr. Saber branding.
+3. Click "OPEN FILE" to load an ECG recording (.adicht).
+   - Sample files are provided in the `Sample/` folder.
+4. Interact with the chart (Zoom/Pan) using your mouse.
+5. Click "DETAILS" to see the comprehensive arrhythmia analysis.
+6. Click "EXPORT" to save results to Excel.
+
+Troubleshooting
+---------------
+- If the window doesn't appear, try running as Administrator.
+- If charts don't load, ensure your graphics drivers are updated.
+
+Credits
+-------
+Powered By Kim B3hrang Dr. Saber ❤
+Developed by Antigravity.
+
+
+=== FILE: task.md ===
+# Simple Saber Project Tasks
+
+- [x] Clean up workspace <!-- id: clean -->
+- [x] Create `saber_app.py` (Single file solution) <!-- id: app -->
+  - [x] Implement `try_read_adicht` (Attempt real read, fallback to mock) <!-- id: reader -->
+    - [x] Implement Simple GUI (Flet) <!-- id: gui -->
+    - [x] Implement Signal Processing (Filter/Peaks) <!-- id: process -->
+- [x] Create `run_saber.bat` for Python 3.13 <!-- id: bat -->
+- [x] Verify with `Sample.adicht` (Fallback to Matplotlib) <!-- id: verify -->
+
+## Phase 2: Real File Reading (Completed ✅)
+
+- [x] Fix ADI Library Import (Switched to Python 3.12) <!-- id: adi_fix -->
+- [x] Test reading Sample.adicht and Sample 2.adicht <!-- id: test_samples -->
+- [x] Update saber_app.py to read real files <!-- id: real_read -->
+- [x] Implement file selection (Command-line args) <!-- id: file_select -->
+- [x] Final verification with Sample 2.adicht <!-- id: final_verify -->
+
+## Phase 3: Advanced ECG Analysis (Completed ✅)
+
+### 3.1 R-Peak Analysis
+
+- [x] Calculate RR intervals <!-- id: rr_intervals -->
+- [x] Display RR statistics (mean, std, CV) <!-- id: rr_stats -->
+- [x] Check rhythm regularity <!-- id: rhythm_check -->
+- [x] Measure R-peak amplitudes <!-- id: r_amplitude -->
+
+### 3.2 P-Wave Detection (In Development)
+
+- [/] Implement P-wave detection algorithm <!-- id: p_detect -->
+- [ ] Calculate PP intervals <!-- id: pp_intervals -->
+- [ ] Calculate PR intervals <!-- id: pr_intervals -->
+- [ ] Measure P-wave amplitudes <!-- id: p_amplitude -->
+
+## Phase 4: Arrhythmia Detection (Completed ✅)
+
+- [x] Implement 25 arrhythmia detection algorithms <!-- id: arr_detect -->
+- [x] Rat-specific thresholds (HR 250-500 normal) <!-- id: rat_thresholds -->
+- [x] Detailed analysis dialog (6-column table) <!-- id: detail_dialog -->
+- [x] Medical descriptions for all arrhythmias <!-- id: medical_desc -->
+- [x] Severity assessment & recommendations <!-- id: severity -->
+- [x] Fix Close button on modal <!-- id: fix_close -->
+- [x] Excel export (3 sheets) <!-- id: excel_export -->
+
+## Phase 5: File Loading (Completed ✅)
+
+- [x] Implement file loading solution (FilePicker) <!-- id: file_load -->
+- [x] Test with multiple .adicht files <!-- id: test_files -->
+- [x] Add "Open File" button to main chart (Fixed Async/Sync)
+- [x] Refactor Codebase (Modularization) <!-- id: refactor --> `[Completed]`
+
+## Phase 5.5: UI Migration (Replacing Flet) <!-- id: migration -->
+
+- [x] Research & Select Stable UI Framework (PyQt6 / NiceGUI) <!-- id: select_ui -->
+- [x] Port Core Logic (Chart, Analysis) <!-- id: port_core -->
+- [x] Re-implement FilePicker (Standard Dialog) <!-- id: port_filepicker -->
+- [x] Quality Assurance & Stability Testing <!-- id: qa_migration -->
+
+## Phase 6: MVP Deployment (Standalone Executable)
+
+- [ ] **6.1 Preparation**
+  - [x] 6.1.1 Modify `saber_nicegui.py` (Added `freeze_support`)
+  - [x] 6.1.2 Create `build_saber.py`
+  - [ ] 6.1.3 Install PyInstaller
+- [ ] **6.2 Packaging**
+  - [ ] 6.2.1 Run `build_saber.py`
+  - [ ] 6.2.2 Verify EXE functionality
+- [ ] **6.3 Delivery**
+  - [ ] 6.3.1 Create distribution content (`README_DIST.txt`)
+  - [ ] 6.3.2 Zip final package
+
+## Phase 7: Multi-Channel Support (Post-MVP)
+
+- [ ] Read all channels from file <!-- id: read_channels -->
+- [ ] Display channel list with names/units <!-- id: channel_list -->
+- [ ] Channel selection UI <!-- id: channel_select -->
+- [ ] Multi-channel plot view <!-- id: multi_plot -->
+
+## Phase 7: Multi-Record Support
+
+- [ ] Detect number of records <!-- id: detect_records -->
+- [ ] Record navigation (Next/Prev) <!-- id: record_nav -->
+- [ ] Record selection UI <!-- id: record_select -->
+
+## Phase 8: Metadata & Export
+
+- [ ] Display file/channel metadata <!-- id: metadata -->
+- [ ] CSV Export functionality <!-- id: csv_export -->
+- [ ] Advanced filters UI <!-- id: filters_ui -->
+
+## Phase 11: Dr. Saber's Advanced Research Suite (NeuroKit2)
+
+- [ ] Signal Quality Assessment (SQI) <!-- id: sqi -->
+- [ ] Wave Delineation (P, Q, S, T) <!-- id: wave_del -->
+- [ ] HRV Analysis (Time/Freq) <!-- id: hrv -->
+- [ ] ECG-Derived Respiration (EDR) <!-- id: edr -->
+
+

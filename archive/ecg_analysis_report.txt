@@ -1,0 +1,36 @@
+============================================================
+ECG ANALYSIS REPORT
+============================================================
+
+[R-PEAK ANALYSIS]
+  Total R-Peaks: 2040
+  Heart Rate: 393 BPM
+
+  RR Intervals:
+    Mean: 152.5 ms
+    Std Dev: 7.0 ms
+    CV: 4.6%
+    Rhythm: Regular [OK]
+
+  R-Peak Amplitudes:
+    Mean: 261.2 µV
+    Min: 182.2 µV
+    Max: 630.5 µV
+
+[P-WAVE ANALYSIS]
+  Total P-Waves: 2039
+
+  PP Intervals:
+    Mean: 152.5 ms
+
+  PR Intervals:
+    Mean: 0.0 ms
+    Min: 0.0 ms
+    Max: 0.0 ms
+
+  P-Wave Amplitudes:
+    Mean: 261.2 µV
+    Min: 182.2 µV
+    Max: 630.5 µV
+
+============================================================

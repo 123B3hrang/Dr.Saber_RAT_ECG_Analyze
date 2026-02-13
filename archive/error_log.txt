@@ -1,0 +1,5 @@
+E:\B3hrang\Sabers Project\saber_app.py:545: DeprecationWarning: app() is deprecated since version 0.80.0. Use run() instead.
+  ft.app(target=main)
+E:\B3hrang\Sabers Project\saber_app.py:496: RuntimeWarning: coroutine 'FilePicker.pick_files' was never awaited
+  file_picker.pick_files(allow_multiple=False, allowed_extensions=["adicht"])
+RuntimeWarning: Enable tracemalloc to get the object allocation traceback

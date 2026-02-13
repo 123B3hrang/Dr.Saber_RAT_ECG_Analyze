@@ -1,0 +1,29 @@
+================================================================================
+ARRHYTHMIA DETECTION REPORT
+================================================================================
+
+File: Sample/Sample 2.adicht
+Heart Rate: 393 BPM
+Rhythm: Regular
+
+Severity: CRITICAL
+
+Detected Arrhythmias (2):
+
+  - Sinus Tachycardia
+      heart_rate: 393
+      threshold: 100
+      description: Heart rate above 100 BPM
+
+  - Ventricular Tachycardia (VT)
+      heart_rate: 393
+      description: Rapid ventricular rhythm
+
+================================================================================
+RECOMMENDATIONS
+================================================================================
+1. Urgent medical evaluation required
+2. Monitor patient closely
+3. Evaluate for underlying causes (fever, anxiety, etc.)
+
+================================================================================

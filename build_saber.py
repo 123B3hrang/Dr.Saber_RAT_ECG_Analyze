@@ -1,0 +1,70 @@
+import os
+import sys
+import nicegui
+import PyInstaller.__main__
+
+def build():
+    print("========================================")
+    print("   Saber ECG - Application Builder V2")
+    print("========================================")
+    
+    # Paths
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    nicegui_dir = os.path.dirname(nicegui.__file__)
+    modules_dir = os.path.join(base_dir, "modules")
+
+    print(f"Base Dir: {base_dir}")
+    print(f"NiceGUI Dir: {nicegui_dir}")
+
+    # Build Arguments
+
+    # Data
+    scripts_dir = os.path.dirname(sys.executable) # Standard Scripts dir often not used by embedded python, but here we run as script.
+    
+    # Check Sample dir
+    sample_dir = os.path.join(base_dir, "Sample")
+
+    add_data = [
+        f"--add-data={nicegui_dir}{os.pathsep}nicegui",
+        f"--add-data={modules_dir}{os.pathsep}modules",
+        f"--add-data={sample_dir}{os.pathsep}Sample",
+        f"--add-data={os.path.join(base_dir, 'saber_icon.png')}{os.pathsep}.", # Bundle Icon
+    ]
+    
+    # Build Arguments
+    args = [
+        "saber_nicegui.py", # Main Script
+        "--name=SaberECG",
+        "--onefile",
+        f"--icon={os.path.join(base_dir, 'saber_icon.ico')}", # EXE Icon
+        # "--windowed", # Uncomment for no-console
+        "--clean",
+        "--noconfirm",
+    ] + add_data + [
+        # Hidden Imports (Critical for Science Libs)
+        "--hidden-import=adi",
+        "--hidden-import=scipy.signal",
+        "--hidden-import=scipy.io",
+        "--hidden-import=scipy.special",
+        "--hidden-import=scipy.integrate",
+        "--hidden-import=plotly",
+        "--hidden-import=plotly.graph_objects",
+        "--hidden-import=plotly.io",
+        "--hidden-import=pandas",
+        "--hidden-import=webview", # pywebview
+        "--hidden-import=pythonnet", # needed for pywebview on windows
+        "--hidden-import=clr",       # needed for pythonnet
+        
+        # Excludes (optional to save space)
+        # "--exclude-module=tkinter",
+    ]
+
+    print("Running PyInstaller...")
+    try:
+        PyInstaller.__main__.run(args)
+        print("[SUCCESS] Build likely successful. Check dist/SaberECG.exe")
+    except Exception as e:
+        print(f"[ERROR] Build failed: {e}")
+
+if __name__ == "__main__":
+    build()
