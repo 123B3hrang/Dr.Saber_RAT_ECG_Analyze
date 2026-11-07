@@ -58,16 +58,16 @@
 
 ## Phase 6: MVP Deployment (Standalone Executable)
 
-- [ ] **6.1 Preparation**
+- [x] **6.1 Preparation**
   - [x] 6.1.1 Modify `saber_nicegui.py` (Added `freeze_support`)
   - [x] 6.1.2 Create `build_saber.py`
-  - [ ] 6.1.3 Install PyInstaller
-- [ ] **6.2 Packaging**
-  - [ ] 6.2.1 Run `build_saber.py`
-  - [ ] 6.2.2 Verify EXE functionality
-- [ ] **6.3 Delivery**
-  - [ ] 6.3.1 Create distribution content (`README_DIST.txt`)
-  - [ ] 6.3.2 Zip final package
+  - [x] 6.1.3 Install PyInstaller
+- [x] **6.2 Packaging**
+  - [x] 6.2.1 Run `build_saber.py`
+  - [x] 6.2.2 Verify EXE functionality
+- [x] **6.3 Delivery**
+  - [x] 6.3.1 Create distribution content (`README_DIST.txt`)
+  - [x] 6.3.2 Zip final package <!-- id: zip_package -->
 
 ## Phase 7: Multi-Channel Support (Post-MVP)
 

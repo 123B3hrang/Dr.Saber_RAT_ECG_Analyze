@@ -24,8 +24,12 @@ def build():
     # Check Sample dir
     sample_dir = os.path.join(base_dir, "Sample")
 
+    import adi
+    adi_dir = os.path.dirname(adi.__file__)
+
     add_data = [
         f"--add-data={nicegui_dir}{os.pathsep}nicegui",
+        f"--add-data={adi_dir}{os.pathsep}adi",
         f"--add-data={modules_dir}{os.pathsep}modules",
         f"--add-data={sample_dir}{os.pathsep}Sample",
         f"--add-data={os.path.join(base_dir, 'saber_icon.png')}{os.pathsep}.", # Bundle Icon
@@ -51,6 +55,7 @@ def build():
         "--hidden-import=plotly.graph_objects",
         "--hidden-import=plotly.io",
         "--hidden-import=pandas",
+        "--hidden-import=openpyxl",
         "--hidden-import=webview", # pywebview
         "--hidden-import=pythonnet", # needed for pywebview on windows
         "--hidden-import=clr",       # needed for pythonnet
