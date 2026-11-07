@@ -51,6 +51,8 @@ def build():
         "--hidden-import=scipy.io",
         "--hidden-import=scipy.special",
         "--hidden-import=scipy.integrate",
+        "--hidden-import=scipy.interpolate",
+        "--hidden-import=scipy.stats",
         "--hidden-import=plotly",
         "--hidden-import=plotly.graph_objects",
         "--hidden-import=plotly.io",

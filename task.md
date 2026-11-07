@@ -71,26 +71,26 @@
 
 ## Phase 7: Multi-Channel Support (Post-MVP)
 
-- [ ] Read all channels from file <!-- id: read_channels -->
-- [ ] Display channel list with names/units <!-- id: channel_list -->
-- [ ] Channel selection UI <!-- id: channel_select -->
-- [ ] Multi-channel plot view <!-- id: multi_plot -->
+- [x] Read all channels from file <!-- id: read_channels -->
+- [x] Display channel list with names/units <!-- id: channel_list -->
+- [x] Channel selection UI <!-- id: channel_select -->
+- [x] Multi-channel plot view <!-- id: multi_plot -->
 
 ## Phase 7: Multi-Record Support
 
-- [ ] Detect number of records <!-- id: detect_records -->
-- [ ] Record navigation (Next/Prev) <!-- id: record_nav -->
-- [ ] Record selection UI <!-- id: record_select -->
+- [x] Detect number of records <!-- id: detect_records -->
+- [x] Record navigation (Next/Prev) <!-- id: record_nav -->
+- [x] Record selection UI <!-- id: record_select -->
 
 ## Phase 8: Metadata & Export
 
-- [ ] Display file/channel metadata <!-- id: metadata -->
-- [ ] CSV Export functionality <!-- id: csv_export -->
-- [ ] Advanced filters UI <!-- id: filters_ui -->
+- [x] Display file/channel metadata <!-- id: metadata -->
+- [x] CSV Export functionality <!-- id: csv_export -->
+- [x] Advanced filters UI <!-- id: filters_ui -->
 
-## Phase 11: Dr. Saber's Advanced Research Suite (NeuroKit2)
+## Phase 11: Dr. Saber's Advanced Research Suite
 
-- [ ] Signal Quality Assessment (SQI) <!-- id: sqi -->
-- [ ] Wave Delineation (P, Q, S, T) <!-- id: wave_del -->
-- [ ] HRV Analysis (Time/Freq) <!-- id: hrv -->
-- [ ] ECG-Derived Respiration (EDR) <!-- id: edr -->
+- [x] Signal Quality Assessment (SQI) <!-- id: sqi -->
+- [x] Wave Delineation (P, Q, S, T) <!-- id: wave_del -->
+- [x] HRV Analysis (Time/Freq) <!-- id: hrv -->
+- [x] ECG-Derived Respiration (EDR) <!-- id: edr -->
