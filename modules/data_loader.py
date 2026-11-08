@@ -46,6 +46,15 @@ class DataLoader:
             print(f"[!] Failed to read file ({e}). Reverting to Mock.")
             return None, True
 
+    @staticmethod
+    def _clean_units(raw_u):
+        if not raw_u:
+            return "uV"
+        s = str(raw_u).strip()
+        if "µ" in s or "\xb5" in s or "\u03bc" in s:
+            return s.replace("µ", "u").replace("\xb5", "u").replace("\u03bc", "u")
+        return s
+
     def get_channels_info(self, file_obj):
         """Return list of information dictionaries for all channels in the file."""
         if file_obj is None:
@@ -54,10 +63,8 @@ class DataLoader:
         channels_info = []
         for i, ch in enumerate(file_obj.channels):
             name = ch.name if hasattr(ch, 'name') else f"Channel {i}"
-            units = "uV"
-            if hasattr(ch, 'units') and len(ch.units) > 0:
-                raw_u = ch.units[0]
-                units = "uV" if "" in raw_u else raw_u
+            raw_u = ch.units[0] if (hasattr(ch, 'units') and len(ch.units) > 0) else "uV"
+            units = self._clean_units(raw_u)
             
             fs = 1000.0
             if hasattr(ch, 'fs'):
@@ -87,10 +94,67 @@ class DataLoader:
             return [1]
         try:
             ch = file_obj.channels[channel_index]
-            n_rec = getattr(ch, 'n_records', file_obj.n_records)
-            return list(range(1, n_rec + 1))
+            n_rec = getattr(ch, 'n_records', getattr(file_obj, 'n_records', 1))
+            return list(range(1, max(1, n_rec) + 1))
         except Exception:
             return list(range(1, getattr(file_obj, 'n_records', 1) + 1))
+
+    def get_records_details(self, file_obj, channel_index=0):
+        """Return rich metadata for each record (index, duration, duration_str, samples, comment, label)."""
+        if file_obj is None:
+            return [{"index": 1, "duration": 5.0, "duration_str": "5.0s", "samples": 2500, "fs": 500.0, "label": "Rec 1 (5.0s)"}]
+        
+        details = []
+        try:
+            ch = file_obj.channels[channel_index]
+            n_rec = getattr(ch, 'n_records', getattr(file_obj, 'n_records', 1))
+            for r in range(1, max(1, n_rec) + 1):
+                rec_idx = r - 1
+                fs = 1000.0
+                if hasattr(ch, 'fs') and len(ch.fs) > rec_idx:
+                    fs = float(ch.fs[rec_idx])
+                
+                n_samples = 0
+                if hasattr(ch, 'n_samples') and len(ch.n_samples) > rec_idx:
+                    n_samples = int(ch.n_samples[rec_idx])
+                
+                dur = float(n_samples / fs) if fs > 0 and n_samples > 0 else 0.0
+                if dur >= 60:
+                    mins = int(dur // 60)
+                    secs = int(dur % 60)
+                    dur_str = f"{mins}m {secs:02d}s"
+                else:
+                    dur_str = f"{dur:.1f}s"
+                
+                rec_comment = ""
+                if hasattr(file_obj, 'records') and len(file_obj.records) > rec_idx:
+                    rec_obj = file_obj.records[rec_idx]
+                    if hasattr(rec_obj, 'comments') and rec_obj.comments:
+                        c_text = str(rec_obj.comments[0]).strip()
+                        if c_text:
+                            rec_comment = f" [{c_text[:12]}]"
+                
+                label = f"Rec {r} ({dur_str}){rec_comment}"
+                details.append({
+                    "index": r,
+                    "duration": dur,
+                    "duration_str": dur_str,
+                    "samples": n_samples,
+                    "fs": fs,
+                    "label": label
+                })
+        except Exception as e:
+            print(f"[!] Error reading record details: {e}")
+            for r in range(1, getattr(file_obj, 'n_records', 1) + 1):
+                details.append({
+                    "index": r,
+                    "duration": 0.0,
+                    "duration_str": "N/A",
+                    "samples": 0,
+                    "fs": 1000.0,
+                    "label": f"Rec {r}"
+                })
+        return details
 
     def get_metadata(self, file_obj, file_path=None):
         """Return comprehensive metadata for the file and all channels."""
@@ -121,6 +185,8 @@ class DataLoader:
         except Exception:
             pass
 
+        records_details = self.get_records_details(file_obj, 0)
+
         return {
             "file_path": path,
             "file_name": os.path.basename(path),
@@ -132,6 +198,7 @@ class DataLoader:
             "duration_seconds": round(channels_info[0]['duration'], 2) if channels_info else 0.0,
             "sampling_rate": channels_info[0]['fs'] if channels_info else 1000.0,
             "channels_info": channels_info,
+            "records_info": records_details,
             "comments": comments
         }
 
@@ -141,12 +208,17 @@ class DataLoader:
             return self._generate_mock_data()
         try:
             channel = file_obj.channels[channel_index]
-            data = channel.get_data(record_index)
+            max_rec = getattr(channel, 'n_records', getattr(file_obj, 'n_records', 1))
+            clamped_record = min(max(1, record_index), max_rec)
+            rec_pos = clamped_record - 1
+            
+            data = channel.get_data(clamped_record)
+            
             fs = 1000.0
-            if hasattr(channel, 'fs'):
-                fs = channel.fs[0] if isinstance(channel.fs, (list, np.ndarray)) else channel.fs
-            elif hasattr(channel, 'dt'):
-                dt = channel.dt[0] if isinstance(channel.dt, (list, np.ndarray)) else channel.dt
+            if hasattr(channel, 'fs') and len(channel.fs) > rec_pos:
+                fs = float(channel.fs[rec_pos])
+            elif hasattr(channel, 'dt') and len(channel.dt) > rec_pos:
+                dt = float(channel.dt[rec_pos])
                 fs = 1.0 / dt if dt > 0 else 1000.0
             
             fs = float(fs)
@@ -155,9 +227,8 @@ class DataLoader:
             channel_name = channel.name if hasattr(channel, 'name') else f"Channel {channel_index}"
             
             channel_units = "uV"
-            if hasattr(channel, 'units') and len(channel.units) > 0:
-                raw_u = channel.units[0]
-                channel_units = "uV" if "" in raw_u else raw_u
+            if hasattr(channel, 'units') and len(channel.units) > rec_pos:
+                channel_units = self._clean_units(channel.units[rec_pos])
             
             return t, data, fs, channel_name, channel_units
         except Exception as e:

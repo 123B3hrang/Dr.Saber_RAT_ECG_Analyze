@@ -219,7 +219,7 @@ class MetadataDialog(ui.dialog):
     def __init__(self, metadata):
         super().__init__()
         with self, ui.card().classes(
-            f"w-[700px] max-h-[600px] bg-[{THEME['card']}] text-white "
+            f"w-[750px] max-h-[650px] bg-[{THEME['card']}] text-white "
             f"border border-[{THEME['primary']}] p-4 gap-3"
         ):
             with ui.row().classes('w-full justify-between items-center'):
@@ -246,16 +246,26 @@ class MetadataDialog(ui.dialog):
                     ui.label(f"{metadata.get('duration_seconds', 0)} seconds").classes('text-white')
 
                 ui.separator().classes('bg-gray-800 my-1')
-                ui.label('Channels List:').classes('text-cyan-400 font-bold')
-                with ui.column().classes('w-full max-h-[160px] overflow-y-auto gap-1'):
-                    for ch in metadata.get('channels_info', []):
-                        with ui.row().classes('w-full justify-between bg-gray-900/40 p-2 rounded text-xs'):
-                            ui.label(f"#{ch['index']+1}: {ch['name']}").classes('font-bold text-white')
-                            ui.label(f"Units: {ch['units']} | Fs: {ch['fs']} Hz | Records: {ch['n_records']}").classes('text-gray-400')
+                with ui.row().classes('w-full gap-3 no-wrap'):
+                    with ui.column().classes('flex-1 gap-1'):
+                        ui.label('Channels / Tracks:').classes('text-cyan-400 font-bold text-xs')
+                        with ui.column().classes('w-full max-h-[140px] overflow-y-auto gap-1'):
+                            for ch in metadata.get('channels_info', []):
+                                with ui.row().classes('w-full justify-between bg-gray-900/40 p-2 rounded text-xs'):
+                                    ui.label(f"#{ch['index']+1}: {ch['name']}").classes('font-bold text-white')
+                                    ui.label(f"{ch['units']} | {ch['fs']}Hz").classes('text-gray-400')
+
+                    with ui.column().classes('flex-1 gap-1'):
+                        ui.label('Records / Blocks:').classes('text-cyan-400 font-bold text-xs')
+                        with ui.column().classes('w-full max-h-[140px] overflow-y-auto gap-1'):
+                            for r in metadata.get('records_info', []):
+                                with ui.row().classes('w-full justify-between bg-gray-900/40 p-2 rounded text-xs'):
+                                    ui.label(f"Rec {r['index']}").classes('font-bold text-white')
+                                    ui.label(f"{r['duration_str']} ({r['samples']:,} pts)").classes('text-gray-400')
 
                 if metadata.get('comments'):
                     ui.separator().classes('bg-gray-800 my-1')
-                    ui.label('Comments & Annotations:').classes('text-cyan-400 font-bold')
+                    ui.label('Comments & Annotations:').classes('text-cyan-400 font-bold text-xs')
                     for c in metadata['comments']:
                         ui.label(f"• {c}").classes('text-gray-300 text-xs')
             else:
@@ -449,10 +459,10 @@ def _reload_channel():
         S.hrv_result = hrv_res
         S.edr_result = edr_res
 
-        # Update Record selector options
-        records = loader.get_records_info(S.file_obj, S.current_channel)
+        # Update Record selector options with duration and comments
+        rec_details = loader.get_records_details(S.file_obj, S.current_channel)
         if _ui.get('record_select'):
-            rec_options = {r: f"Rec {r}" for r in records}
+            rec_options = {d['index']: d['label'] for d in rec_details}
             _ui['record_select'].set_options(rec_options)
             _ui['record_select'].value = S.current_record
 
@@ -790,7 +800,7 @@ def main_page():
                 {1: 'Rec 1'},
                 value=1,
                 on_change=lambda e: _on_record_changed(e.value)
-            ).props('dense options-dense dark standout="bg-gray-800 text-white"').classes('w-[100px] text-xs')
+            ).props('dense options-dense dark standout="bg-gray-800 text-white"').classes('w-[160px] text-xs')
 
             ui.button('FILE', on_click=fp_dialog.open).props('icon=folder_open outline color=cyan size=sm')
             ui.button('INFO', on_click=_show_metadata).props('icon=info outline color=yellow size=sm')
@@ -879,6 +889,9 @@ def main_page():
 def _on_channel_changed(ch_idx):
     if ch_idx is not None and S.file_obj:
         S.current_channel = ch_idx
+        records = loader.get_records_info(S.file_obj, S.current_channel)
+        if S.current_record not in records:
+            S.current_record = records[0] if records else 1
         _reload_channel()
 
 
