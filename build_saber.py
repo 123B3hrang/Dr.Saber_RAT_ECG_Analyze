@@ -41,7 +41,7 @@ def build():
         "--name=SaberECG",
         "--onefile",
         f"--icon={os.path.join(base_dir, 'saber_icon.ico')}", # EXE Icon
-        # "--windowed", # Uncomment for no-console
+        "--windowed", # Windowed mode: No terminal / console window
         "--clean",
         "--noconfirm",
     ] + add_data + [
@@ -59,6 +59,9 @@ def build():
         "--hidden-import=pandas",
         "--hidden-import=openpyxl",
         "--hidden-import=webview", # pywebview
+        "--hidden-import=webview.platforms.winforms",
+        "--hidden-import=webview.platforms.edgechromium",
+        "--hidden-import=webview.platforms.mshtml",
         "--hidden-import=pythonnet", # needed for pywebview on windows
         "--hidden-import=clr",       # needed for pythonnet
         

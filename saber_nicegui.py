@@ -18,6 +18,13 @@ import plotly.graph_objects as go
 import numpy as np
 import os
 import sys
+import io
+
+# In GUI / windowed mode, sys.stdout and sys.stderr may be None
+if sys.stdout is None:
+    sys.stdout = io.StringIO()
+if sys.stderr is None:
+    sys.stderr = io.StringIO()
 from scipy.signal import butter, filtfilt, find_peaks, iirnotch
 
 # --- Module Imports ---
@@ -275,17 +282,18 @@ class DetailedAnalysisDialog(ui.dialog):
                             'text-xs text-gray-400')
                 
                 with ui.row().classes('items-center gap-3'):
-                    search_input = ui.input(placeholder='Search arrhythmia...').props(
-                        'dense dark outlined clearable'
-                    ).classes('w-[220px] text-xs')
+                    count_badge = ui.badge('25 items', color='blue-grey-8').classes('text-xs px-2 py-1')
+                    search_input = ui.input(placeholder='Search arrhythmia, category, status...').props(
+                        'dense dark outlined clearable debounce="100"'
+                    ).classes('w-[260px] text-xs')
                     ui.button(icon='close', on_click=self.close).props('flat round dense color=white')
 
             ui.separator().classes('bg-gray-700')
 
             entries = detector.get_detailed_table(r_analysis, arrhythmia_results)
-            rows = []
+            all_rows = []
             for entry in entries:
-                rows.append({
+                all_rows.append({
                     'Arrhythmia':  entry.name,
                     'Category':    entry.category,
                     'Status':      'DETECTED' if entry.detected else 'Normal',
@@ -305,14 +313,33 @@ class DetailedAnalysisDialog(ui.dialog):
 
             table = ui.table(
                 columns=columns,
-                rows=rows,
+                rows=list(all_rows),
                 row_key='Arrhythmia',
                 pagination={'rowsPerPage': 25}
             ).classes('w-full flex-grow overflow-y-auto').style('max-height: 640px;').props(
                 'dark flat dense bordered separator=cell wrap-cells'
             )
 
-            table.bind_filter_to(search_input, 'value')
+            def filter_rows(e):
+                query = (e.value or '').strip().lower()
+                if not query:
+                    table.rows = list(all_rows)
+                    count_badge.set_text(f'{len(all_rows)} items')
+                else:
+                    filtered = [
+                        r for r in all_rows
+                        if query in r['Arrhythmia'].lower()
+                        or query in r['Category'].lower()
+                        or query in r['Status'].lower()
+                        or query in r['Criteria'].lower()
+                        or query in r['Analysis'].lower()
+                        or query in r['Description'].lower()
+                    ]
+                    table.rows = filtered
+                    count_badge.set_text(f'{len(filtered)} / {len(all_rows)}')
+                table.update()
+
+            search_input.on_value_change(filter_rows)
 
             table.add_slot('body-cell-Status', '''
                 <q-td :props="props">
@@ -868,12 +895,18 @@ if __name__ in {"__main__", "__mp_main__"}:
     from multiprocessing import freeze_support
     freeze_support()
 
+    from nicegui.native.native_mode import find_open_port
+    try:
+        app_port = find_open_port(8080, 8100)
+    except Exception:
+        app_port = 8080
+
     ui.run(
         title='Dr. Saber Rat ECG Workstation',
         dark=True,
         native=True,
         window_size=(1400, 880),
         reload=False,
-        port=8080,
+        port=app_port,
         favicon='saber_icon.png',
     )
