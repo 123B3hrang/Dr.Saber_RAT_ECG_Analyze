@@ -1,0 +1,19 @@
+{
+  "project_id": "dr-saber-ecg",
+  "organization": "دخمه",
+  "organization_latin": "Dakhm3",
+  "routes": {
+    "Ag00": {
+      "name": "B3hdun",
+      "role": "Swarm Overlord & Infrastructure Warden",
+      "conversationId": "69bc9a5c-b4f5-41e2-9d51-412b0ad53e8a",
+      "status": "ACTIVE"
+    },
+    "Ag04": {
+      "name": "Jesse",
+      "role": "Sovereign Algorithmic, Backend & ECG Analysis Specialist (Solo SDD)",
+      "conversationId": null,
+      "status": "DESIGNATED"
+    }
+  }
+}

@@ -1,3 +1,11 @@
+# Dakhm3 Swarm Sovereign Directory & Ephemeral State
+.dakhm3/worktrees/
+.dakhm3/logs/
+.dakhm3/*.lock
+.dakhm3/*.db-wal
+.dakhm3/*.db-shm
+B3hgents/worktrees/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -205,3 +213,9 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Dakhm3 Swarm Infrastructure Hygiene
+.dakhm3/logs/
+.dakhm3/daemon.log
+.dakhm3/*.lock
+.dakhm3/cache/

@@ -1,0 +1,63 @@
+{
+  "projectId": "dr-saber-ecg",
+  "project_id": "dr-saber-ecg",
+  "projectName": "Dr.Saber RAT ECG Analyze",
+  "project_name": "Dr.Saber RAT ECG Analyze",
+  "name": "Dr.Saber_RAT_ECG_Analyze",
+  "orgName": "Dakhm3",
+  "persianName": "دخمه",
+  "version": "1.0.0",
+  "domain": "medical_ecg_signal_processing",
+  "language": "python",
+  "runtime": "Python 3.13.14",
+  "architectureMode": "solo_sdd",
+  "mode": "solo",
+  "activeSpecialists": [
+    "Ag04"
+  ],
+  "active_specialists": [
+    "Ag04"
+  ],
+  "leadSpecialist": "Ag04",
+  "description": "Desktop & Web-based Rat ECG Analysis Software for ADI LabChart files, featuring 25 arrhythmia classifications, Pan-Tompkins wave delineation, and NiceGUI interface.",
+  "entrypoints": {
+    "gui": "saber_nicegui.py",
+    "cli": "saber_app.py",
+    "gradio": "saber_gradio.py",
+    "build": "build_saber.py"
+  },
+  "modules": [
+    "modules/arrhythmia_detection.py",
+    "modules/data_loader.py",
+    "modules/ecg_analysis.py",
+    "modules/report_generator.py",
+    "modules/advanced_research.py"
+  ],
+  "testFixtures": [
+    "Sample/Sample.adicht",
+    "Sample/Sample 2.adicht"
+  ],
+  "verificationPipeline": {
+    "testCommand": ".venv\\Scripts\\python.exe -m unittest discover tests",
+    "buildCommand": ".venv\\Scripts\\python.exe build_saber.py",
+    "lintCommand": null
+  },
+  "gitWorkflow": {
+    "mainBranch": "main",
+    "worktreeRoot": ".dakhm3/worktrees"
+  },
+  "pythonDependencies": {
+    "adi_reader": "0.2.0",
+    "nicegui": "4.0.0",
+    "plotly": "7.1.0",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "pandas": "3.1.1",
+    "openpyxl": "3.1.5",
+    "fastapi": "0.162.2",
+    "uvicorn": "0.54.0",
+    "pywebview": "6.2.1",
+    "pythonnet": "3.2.1",
+    "pyinstaller": "6.22.3"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "project_id": "dr-saber-ecg",
+  "project_name": "Dr.Saber RAT ECG Analyze",
+  "organization": "دخمه",
+  "organization_latin": "Dakhm3",
+  "version": "1.0.0",
+  "mode": "solo",
+  "active_specialist": "Ag04",
+  "active_specialists": [
+    "Ag04"
+  ],
+  "disjoint_concurrency": false,
+  "use_worktrees": false,
+  "tess_gate_enabled": false,
+  "planning_lock": false,
+  "constitution_version": "5.9.5_enterprise"
+}
