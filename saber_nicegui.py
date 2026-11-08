@@ -262,15 +262,23 @@ class DetailedAnalysisDialog(ui.dialog):
     def __init__(self, r_analysis, arrhythmia_results, detector):
         super().__init__()
         with self, ui.card().classes(
-            f"w-[1100px] max-w-[95vw] h-[750px] max-h-[90vh] bg-[{THEME['card']}] "
+            f"w-[1150px] max-w-[95vw] h-[780px] max-h-[92vh] bg-[{THEME['card']}] "
             f"text-white border border-[{THEME['primary']}] p-4 flex flex-col gap-3"
         ):
             with ui.row().classes('w-full justify-between items-center'):
                 with ui.row().classes('items-center gap-2'):
-                    ui.icon('analytics', color='cyan')
-                    ui.label('25 Rat Arrhythmias Assessment Matrix').classes(
-                        'text-xl font-bold text-cyan-400')
-                ui.button(icon='close', on_click=self.close).props('flat round dense color=white')
+                    ui.icon('analytics', color='cyan', size='md')
+                    with ui.column().classes('gap-0'):
+                        ui.label('25 Rat Arrhythmias Assessment Matrix').classes(
+                            'text-xl font-bold text-cyan-400')
+                        ui.label('Full Diagnostic Matrix & Medical Reasoning for Laboratory Rats').classes(
+                            'text-xs text-gray-400')
+                
+                with ui.row().classes('items-center gap-3'):
+                    search_input = ui.input(placeholder='Search arrhythmia...').props(
+                        'dense dark outlined clearable'
+                    ).classes('w-[220px] text-xs')
+                    ui.button(icon='close', on_click=self.close).props('flat round dense color=white')
 
             ui.separator().classes('bg-gray-700')
 
@@ -287,17 +295,36 @@ class DetailedAnalysisDialog(ui.dialog):
                 })
 
             columns = [
-                {'name': 'Arrhythmia',  'label': 'Arrhythmia',          'field': 'Arrhythmia',  'sortable': True,  'align': 'left'},
-                {'name': 'Category',    'label': 'Category',            'field': 'Category',    'sortable': True,  'align': 'left'},
-                {'name': 'Status',      'label': 'Status',              'field': 'Status',      'sortable': True,  'align': 'center'},
-                {'name': 'Criteria',    'label': 'Criteria',            'field': 'Criteria',    'align': 'left'},
-                {'name': 'Analysis',    'label': 'Analysis',            'field': 'Analysis',    'align': 'left'},
-                {'name': 'Description', 'label': 'Medical Description', 'field': 'Description', 'align': 'left'},
+                {'name': 'Arrhythmia',  'label': 'Arrhythmia Name',     'field': 'Arrhythmia',  'sortable': True,  'align': 'left',   'style': 'min-width:180px; font-weight:bold;'},
+                {'name': 'Category',    'label': 'Category',            'field': 'Category',    'sortable': True,  'align': 'left',   'style': 'min-width:90px;'},
+                {'name': 'Status',      'label': 'Status',              'field': 'Status',      'sortable': True,  'align': 'center', 'style': 'min-width:90px;'},
+                {'name': 'Criteria',    'label': 'Criteria (Rat Ref)',  'field': 'Criteria',    'sortable': False, 'align': 'left',   'style': 'min-width:110px;'},
+                {'name': 'Analysis',    'label': 'Clinical Analysis',   'field': 'Analysis',    'sortable': False, 'align': 'left',   'style': 'min-width:180px;'},
+                {'name': 'Description', 'label': 'Medical Description', 'field': 'Description', 'sortable': False, 'align': 'left',   'style': 'min-width:260px; font-size:11px;'},
             ]
 
-            ui.table(
-                columns=columns, rows=rows, row_key='Arrhythmia'
-            ).classes('w-full flex-grow').props('dark flat dense separator=cell wrap-cells virtual-scroll')
+            table = ui.table(
+                columns=columns,
+                rows=rows,
+                row_key='Arrhythmia',
+                pagination={'rowsPerPage': 25}
+            ).classes('w-full flex-grow overflow-y-auto').style('max-height: 640px;').props(
+                'dark flat dense bordered separator=cell wrap-cells'
+            )
+
+            table.bind_filter_to(search_input, 'value')
+
+            table.add_slot('body-cell-Status', '''
+                <q-td :props="props">
+                    <q-badge :color="props.value === 'DETECTED' ? 'red' : 'green'" :label="props.value" />
+                </q-td>
+            ''')
+            
+            table.add_slot('body-cell-Category', '''
+                <q-td :props="props">
+                    <q-badge color="blue-grey-9" text-color="cyan-2" :label="props.value" />
+                </q-td>
+            ''')
 
 
 # =====================================================================
