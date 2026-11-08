@@ -12,9 +12,9 @@
 
 ---
 
-## ⚡ Active Specialists Roster
+## ⚡ Active Specialist Roster (Solo SDD)
 
-### 1. Jesse (Ag04) - Sovereign Algorithmic, Backend & ECG Analysis Specialist (Lead & Solo Specialist)
+### Jesse (Ag04) - Sovereign Algorithmic, Backend & ECG Analysis Specialist (Sole Active Specialist)
 - **Role:** Autonomous Lead Developer in Solo SDD Mode.
 - **Domain:**
   - Rat ECG signal processing, filtering (Butterworth, notch, baseline wander).
@@ -23,6 +23,3 @@
   - Rat arrhythmia classification (25 arrhythmia types, rat HR range 250-500 BPM).
   - NiceGUI frontend, Plotly charting, and PyInstaller executable distribution.
 - **Mode:** Solo SDD — Jesse claims, implements, and verifies tasks locally under test-driven development without intermediate delegation to peers.
-
-### 2. B3hdun (Ag00) - Swarm Overlord & Infrastructure Warden
-- **Role:** Meta-orchestrator, project registration, and topology integrity (zero application code).
