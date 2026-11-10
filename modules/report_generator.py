@@ -17,14 +17,15 @@ except ImportError:
     Workbook = None
 
 from modules.scientific_references import SCIENTIFIC_PAPERS
+from modules.storage_paths import get_reports_dir, get_exports_dir
 
 
 def export_to_csv(t, raw, filtered, peaks, filename=None):
-    """Export time and waveform series to CSV format."""
+    """Export time and waveform series to CSV format in Documents/Dakhm3/DrSaberECG/Exports/."""
     if filename is None:
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        os.makedirs("reports", exist_ok=True)
-        filename = os.path.join("reports", f"rat_ecg_raw_export_{timestamp}.csv")
+        export_dir = get_exports_dir()
+        filename = str(export_dir / f"rat_ecg_raw_export_{timestamp}.csv")
         
     with open(filename, 'w', newline='') as f:
         writer = csv.writer(f)
@@ -57,8 +58,8 @@ def export_to_excel(entries, r_analysis, arrhythmia_results, filename=None,
 
     if filename is None:
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        os.makedirs("reports", exist_ok=True)
-        filename = os.path.join("reports", f"rat_ecg_comprehensive_report_{timestamp}.xlsx")
+        reports_dir = get_reports_dir()
+        filename = str(reports_dir / f"rat_ecg_comprehensive_report_{timestamp}.xlsx")
 
     wb = Workbook()
     
