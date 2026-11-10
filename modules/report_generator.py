@@ -277,7 +277,7 @@ def export_to_excel(entries, r_analysis, arrhythmia_results, filename=None,
     # Sheet 5: Scientific References (50 Peer-Reviewed Citations)
     # -------------------------------------------------------------
     ws_refs = wb.create_sheet(title="Scientific Bibliography")
-    ref_headers = ["#", "Category", "Authors", "Year", "Title", "Journal / Source", "Key Biophysical Relevance"]
+    ref_headers = ["#", "Category", "Authors", "Year", "Title", "Journal / Source", "DOI / Web Link", "Key Biophysical Relevance"]
     ws_refs.append(ref_headers)
     for col_idx in range(1, len(ref_headers) + 1):
         cell = ws_refs.cell(row=1, column=col_idx)
@@ -292,6 +292,7 @@ def export_to_excel(entries, r_analysis, arrhythmia_results, filename=None,
             paper["year"],
             paper["title"],
             paper["journal"],
+            paper.get("url", "-"),
             paper["relevance"]
         ])
 

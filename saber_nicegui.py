@@ -4,16 +4,18 @@ Saber Rat ECG Analysis Tool - Advanced Research & Diagnostics Suite (Phases 7 - 
 Native desktop application for rat ECG signal analysis.
 Features:
 - Multi-Channel & Multi-Record support (Phase 7 - Defaults to continuous animal recording)
-- Metadata & CSV/Excel Export (Phase 8 - Enhanced with 5 sheets including Bibliography)
+- Interactive Time Window / Range Selection (Phase 12 - Analyze custom time slices)
+- Metadata & CSV/Excel Export (5 sheets including Clickable Scientific Bibliography)
 - Advanced Digital Filtering (Bandpass + 50/60Hz Notch)
 - Quantile-85 Prominence R-Peak Rescue (Heinrich Audit 2026 - immune to motion twitches)
 - Arrhythmia Burden Suite & Lambeth Conventions II (Curtis & Walker Score 0-6)
+- Robust 25 Rat Arrhythmia Matrix Inspector
 - Dr. Saber's Advanced Research Suite (Phase 11):
   * SQI (Signal Quality Assessment: Skewness, Kurtosis, Relative Power)
   * Precise Wave Delineation (P, Q, R, S, T, PR, QRS, QT, QTc, ST-shift)
   * Comprehensive HRV (Time & Frequency Domain LF/HF for rats)
   * ECG-Derived Respiration (EDR - Respiration Rate & Waveform)
-- Scientific References & Evidence Dossier (50+ Peer-Reviewed Papers)
+- Scientific References & Evidence Dossier with Direct DOI / PubMed Links
 - Swarm Motto: «به احترام هر مغز فعالی، چه ماهیچه‌ای چه دیجیتالی»
 """
 
@@ -326,10 +328,12 @@ class MetadataDialog(ui.dialog):
 # DETAILED ARRHYTHMIA MODAL & BURDEN MATRIX
 # =====================================================================
 class DetailedAnalysisDialog(ui.dialog):
-    def __init__(self, r_analysis, arrhythmia_results, detector):
+    def __init__(self):
         super().__init__()
+        self._all_rows = []
+
         with self, ui.card().classes(
-            f"w-[1240px] max-w-[96vw] h-[820px] max-h-[94vh] bg-[{THEME['card']}] "
+            f"w-[1280px] max-w-[97vw] h-[840px] max-h-[95vh] bg-[{THEME['card']}] "
             f"text-white border border-[{THEME['primary']}] p-4 flex flex-col gap-3"
         ):
             with ui.row().classes('w-full justify-between items-center'):
@@ -342,36 +346,14 @@ class DetailedAnalysisDialog(ui.dialog):
                             'text-xs text-gray-400')
                 
                 with ui.row().classes('items-center gap-3'):
-                    # Curtis-Walker Lambeth Score Badge
-                    score = getattr(arrhythmia_results, 'curtis_walker_score', 0)
-                    score_color = 'green' if score == 0 else 'orange' if score <= 2 else 'red'
-                    ui.badge(
-                        f"Lambeth Score: {score}/6 ({arrhythmia_results.curtis_walker_desc})",
-                        color=score_color
-                    ).classes('text-xs px-2.5 py-1 font-bold')
-
-                    count_badge = ui.badge('25 items', color='blue-grey-8').classes('text-xs px-2 py-1')
-                    search_input = ui.input(placeholder='Search arrhythmia, category, status...').props(
+                    self._score_badge = ui.badge('Lambeth Score: --', color='green').classes('text-xs px-2.5 py-1 font-bold')
+                    self._count_badge = ui.badge('25 items', color='blue-grey-8').classes('text-xs px-2 py-1')
+                    self._search_input = ui.input(placeholder='Search arrhythmia, category, status...').props(
                         'dense dark outlined clearable debounce="100"'
                     ).classes('w-[260px] text-xs')
                     ui.button(icon='close', on_click=self.close).props('flat round dense color=white')
 
             ui.separator().classes('bg-gray-700')
-
-            entries = detector.get_detailed_table(r_analysis, arrhythmia_results)
-            all_rows = []
-            for entry in entries:
-                all_rows.append({
-                    'Arrhythmia':  entry.name,
-                    'Category':    entry.category,
-                    'Status':      entry.status,
-                    'Count':       entry.event_count,
-                    'Rate':        f"{entry.frequency_per_min:.1f}" if entry.frequency_per_min > 0 else "-",
-                    'Burden':      f"{entry.burden_pct:.1f}%",
-                    'Criteria':    entry.criteria,
-                    'Analysis':    entry.reasoning,
-                    'Description': entry.medical_description,
-                })
 
             columns = [
                 {'name': 'Arrhythmia',  'label': 'Arrhythmia Name',        'field': 'Arrhythmia',  'sortable': True,  'align': 'left',   'style': 'min-width:180px; font-weight:bold;'},
@@ -385,23 +367,41 @@ class DetailedAnalysisDialog(ui.dialog):
                 {'name': 'Description', 'label': 'Medical Description',    'field': 'Description', 'sortable': False, 'align': 'left',   'style': 'min-width:240px; font-size:11px;'},
             ]
 
-            table = ui.table(
+            self._table = ui.table(
                 columns=columns,
-                rows=list(all_rows),
+                rows=[],
                 row_key='Arrhythmia',
                 pagination={'rowsPerPage': 25}
-            ).classes('w-full flex-grow overflow-y-auto').style('max-height: 660px;').props(
+            ).classes('w-full flex-grow overflow-y-auto').style('max-height: 680px;').props(
                 'dark flat dense bordered separator=cell wrap-cells'
             )
+
+            self._table.add_slot('body-cell-Status', '''
+                <q-td :props="props">
+                    <q-badge :color="props.row.status_color || 'green'" :label="props.value" />
+                </q-td>
+            ''')
+            
+            self._table.add_slot('body-cell-Category', '''
+                <q-td :props="props">
+                    <q-badge color="blue-grey-9" text-color="cyan-2" :label="props.value" />
+                </q-td>
+            ''')
+
+            self._table.add_slot('body-cell-Burden', '''
+                <q-td :props="props">
+                    <span :class="props.row.burden_val >= 10.0 ? 'text-red font-bold' : props.row.burden_val > 0 ? 'text-cyan font-bold' : 'text-gray-400'">{{ props.value }}</span>
+                </q-td>
+            ''')
 
             def filter_rows(e):
                 query = (e.value or '').strip().lower()
                 if not query:
-                    table.rows = list(all_rows)
-                    count_badge.set_text(f'{len(all_rows)} items')
+                    self._table.rows = list(self._all_rows)
+                    self._count_badge.set_text(f'{len(self._all_rows)} items')
                 else:
                     filtered = [
-                        r for r in all_rows
+                        r for r in self._all_rows
                         if query in r['Arrhythmia'].lower()
                         or query in r['Category'].lower()
                         or query in r['Status'].lower()
@@ -409,39 +409,55 @@ class DetailedAnalysisDialog(ui.dialog):
                         or query in r['Analysis'].lower()
                         or query in r['Description'].lower()
                     ]
-                    table.rows = filtered
-                    count_badge.set_text(f'{len(filtered)} / {len(all_rows)}')
-                table.update()
+                    self._table.rows = filtered
+                    self._count_badge.set_text(f'{len(filtered)} / {len(self._all_rows)}')
+                self._table.update()
 
-            search_input.on_value_change(filter_rows)
+            self._search_input.on_value_change(filter_rows)
 
-            table.add_slot('body-cell-Status', '''
-                <q-td :props="props">
-                    <q-badge :color="props.value === 'DETECTED' ? 'red' : props.value.includes('Suspected') ? 'orange-9' : 'green'" :label="props.value" />
-                </q-td>
-            ''')
-            
-            table.add_slot('body-cell-Category', '''
-                <q-td :props="props">
-                    <q-badge color="blue-grey-9" text-color="cyan-2" :label="props.value" />
-                </q-td>
-            ''')
+    def show(self, r_analysis, arrhythmia_results, detector):
+        if not r_analysis or not arrhythmia_results or not detector:
+            ui.notify('No analysis data available yet', color='warning')
+            return
 
-            table.add_slot('body-cell-Burden', '''
-                <q-td :props="props">
-                    <span :class="parseFloat(props.value) >= 10.0 ? 'text-red font-bold' : parseFloat(props.value) > 0 ? 'text-cyan font-bold' : 'text-gray-400'">{{ props.value }}</span>
-                </q-td>
-            ''')
+        score = getattr(arrhythmia_results, 'curtis_walker_score', 0)
+        score_color = 'green' if score == 0 else 'orange' if score <= 2 else 'red'
+        self._score_badge.set_text(f"Lambeth Score: {score}/6 ({arrhythmia_results.curtis_walker_desc})")
+        self._score_badge.props(f'color={score_color}')
+
+        entries = detector.get_detailed_table(r_analysis, arrhythmia_results)
+        self._all_rows = []
+        for entry in entries:
+            st_color = 'red' if entry.status == 'DETECTED' else 'orange-9' if 'Suspected' in entry.status else 'green'
+            self._all_rows.append({
+                'Arrhythmia':  entry.name,
+                'Category':    entry.category,
+                'Status':      entry.status,
+                'status_color': st_color,
+                'Count':       entry.event_count,
+                'Rate':        f"{entry.frequency_per_min:.1f}" if entry.frequency_per_min > 0 else "-",
+                'Burden':      f"{entry.burden_pct:.1f}%",
+                'burden_val':  entry.burden_pct,
+                'Criteria':    entry.criteria,
+                'Analysis':    entry.reasoning,
+                'Description': entry.medical_description,
+            })
+
+        self._table.rows = list(self._all_rows)
+        self._count_badge.set_text(f'{len(self._all_rows)} items')
+        self._search_input.value = ''
+        self._table.update()
+        self.open()
 
 
 # =====================================================================
-# SCIENTIFIC REFERENCES MODAL (50+ Peer-Reviewed Papers)
+# SCIENTIFIC REFERENCES MODAL (50+ Peer-Reviewed Papers with Links)
 # =====================================================================
 class ScientificReferencesDialog(ui.dialog):
     def __init__(self):
         super().__init__()
         with self, ui.card().classes(
-            f"w-[1240px] max-w-[96vw] h-[820px] max-h-[94vh] bg-[{THEME['card']}] "
+            f"w-[1280px] max-w-[97vw] h-[840px] max-h-[95vh] bg-[{THEME['card']}] "
             f"text-white border border-[{THEME['primary']}] p-4 flex flex-col gap-3"
         ):
             with ui.row().classes('w-full justify-between items-center'):
@@ -450,7 +466,7 @@ class ScientificReferencesDialog(ui.dialog):
                     with ui.column().classes('gap-0'):
                         ui.label('Scientific References & Evidence Dossier (50+ Papers)').classes(
                             'text-xl font-bold text-cyan-400')
-                        ui.label('International Guidelines, Biophysical Rat Standards & Peer-Reviewed Literature').classes(
+                        ui.label('International Guidelines, Biophysical Rat Standards & Peer-Reviewed Literature with Direct Links').classes(
                             'text-xs text-gray-400')
 
                 with ui.row().classes('items-center gap-3'):
@@ -471,16 +487,18 @@ class ScientificReferencesDialog(ui.dialog):
                     'year': p['year'],
                     'title': p['title'],
                     'journal': p['journal'],
+                    'url': p.get('url', '#'),
                     'relevance': p['relevance']
                 })
 
             cols = [
-                {'name': 'id',        'label': '#',                  'field': 'id',        'sortable': True,  'align': 'center', 'style': 'width:45px; font-weight:bold;'},
+                {'name': 'id',        'label': '#',                  'field': 'id',        'sortable': True,  'align': 'center', 'style': 'width:40px; font-weight:bold;'},
                 {'name': 'category',  'label': 'Pillar Category',    'field': 'category',  'sortable': True,  'align': 'left',   'style': 'min-width:130px;'},
                 {'name': 'authors',   'label': 'Authors',            'field': 'authors',   'sortable': True,  'align': 'left',   'style': 'min-width:140px; font-weight:bold;'},
                 {'name': 'year',      'label': 'Year',               'field': 'year',      'sortable': True,  'align': 'center', 'style': 'width:60px;'},
-                {'name': 'title',     'label': 'Publication Title',  'field': 'title',     'sortable': True,  'align': 'left',   'style': 'min-width:260px;'},
-                {'name': 'journal',   'label': 'Journal / Standard', 'field': 'journal',   'sortable': True,  'align': 'left',   'style': 'min-width:180px; font-style:italic;'},
+                {'name': 'title',     'label': 'Publication Title (Click to Open)', 'field': 'title', 'sortable': True, 'align': 'left', 'style': 'min-width:260px;'},
+                {'name': 'journal',   'label': 'Journal / Standard', 'field': 'journal',   'sortable': True,  'align': 'left',   'style': 'min-width:170px; font-style:italic;'},
+                {'name': 'link',      'label': 'Web Link',           'field': 'url',       'sortable': False, 'align': 'center', 'style': 'width:90px;'},
                 {'name': 'relevance', 'label': 'Biophysical Relevance in SaberECG', 'field': 'relevance', 'sortable': False, 'align': 'left', 'style': 'min-width:250px; font-size:11px; color:#A5F3FC;'}
             ]
 
@@ -489,7 +507,7 @@ class ScientificReferencesDialog(ui.dialog):
                 rows=list(all_rows),
                 row_key='id',
                 pagination={'rowsPerPage': 50}
-            ).classes('w-full flex-grow overflow-y-auto').style('max-height: 670px;').props(
+            ).classes('w-full flex-grow overflow-y-auto').style('max-height: 680px;').props(
                 'dark flat dense bordered separator=cell wrap-cells'
             )
 
@@ -501,6 +519,16 @@ class ScientificReferencesDialog(ui.dialog):
             table.add_slot('body-cell-year', '''
                 <q-td :props="props">
                     <q-badge color="grey-9" text-color="amber-3" :label="String(props.value)" />
+                </q-td>
+            ''')
+            table.add_slot('body-cell-title', '''
+                <q-td :props="props">
+                    <a :href="props.row.url" target="_blank" class="text-cyan-300 hover:text-white underline font-semibold cursor-pointer" title="Click to open paper online">{{ props.value }}</a>
+                </q-td>
+            ''')
+            table.add_slot('body-cell-link', '''
+                <q-td :props="props">
+                    <q-btn flat dense size="xs" color="cyan" icon="open_in_new" label="OPEN" :href="props.value" target="_blank" />
                 </q-td>
             ''')
 
@@ -537,6 +565,11 @@ class _State:
     metadata         = None
     current_channel  = 0
     current_record   = 1
+    # Full unwindowed data
+    full_raw         = None
+    full_t           = None
+    total_duration   = 0.0
+    # Currently analyzed data (slice or full)
     raw              = None
     filtered         = None
     t                = None
@@ -551,6 +584,10 @@ class _State:
     wave_result      = None
     hrv_result       = None
     edr_result       = None
+    # Window settings
+    window_start     = 0.0
+    window_end       = 0.0
+    is_windowed      = False
     # Filter settings
     lowcut           = 0.5
     highcut          = 40.0
@@ -600,6 +637,17 @@ def _reload_channel():
         t, raw, fs, ch_name, units = loader.get_channel_data(
             S.file_obj, S.current_channel, S.current_record
         )
+        S.full_raw = raw
+        S.full_t = t
+        S.fs = fs
+        S.channel_name = ch_name
+        S.units = units
+        S.total_duration = float(len(raw) / fs) if fs > 0 else 0.0
+        S.window_start = 0.0
+        S.window_end = S.total_duration
+        S.is_windowed = False
+
+        # Run analysis on full record
         (
             filtered, peaks, r_ana, arr_res, det,
             sqi_res, wave_res, hrv_res, edr_res
@@ -613,9 +661,6 @@ def _reload_channel():
         S.filtered = filtered
         S.t = t
         S.peaks = peaks
-        S.fs = fs
-        S.channel_name = ch_name
-        S.units = units
         S.r_analysis = r_ana
         S.arrhythmia = arr_res
         S.detector = det
@@ -631,17 +676,94 @@ def _reload_channel():
             _ui['record_select'].set_options(rec_options)
             _ui['record_select'].value = S.current_record
 
+        # Update Time Window Controls
+        _update_time_window_controls()
+
         _refresh_ui()
     except Exception as exc:
         ui.notify(f'Processing Error: {exc}', color='negative')
         print(f'E: {exc}')
 
 
+def apply_time_window(start_sec: float, end_sec: float):
+    """Analyze a specific time window/range within the active record."""
+    if S.full_raw is None or len(S.full_raw) == 0:
+        return
+    
+    try:
+        start_sec = max(0.0, min(float(start_sec), S.total_duration))
+        end_sec = max(start_sec + 0.5, min(float(end_sec), S.total_duration))
+        
+        start_idx = int(start_sec * S.fs)
+        end_idx = min(int(end_sec * S.fs), len(S.full_raw))
+        
+        raw_slice = S.full_raw[start_idx:end_idx]
+        t_slice = S.full_t[start_idx:end_idx]
+        
+        if len(raw_slice) < 50:
+            ui.notify('Time window too short for ECG analysis', color='warning')
+            return
+
+        (
+            filtered, peaks, r_ana, arr_res, det,
+            sqi_res, wave_res, hrv_res, edr_res
+        ) = process_signal(
+            raw_slice, S.fs,
+            lowcut=S.lowcut, highcut=S.highcut,
+            apply_notch=S.apply_notch, notch_freq=S.notch_freq
+        )
+
+        S.raw = raw_slice
+        S.filtered = filtered
+        S.t = t_slice
+        S.peaks = peaks
+        S.r_analysis = r_ana
+        S.arrhythmia = arr_res
+        S.detector = det
+        S.sqi_result = sqi_res
+        S.wave_result = wave_res
+        S.hrv_result = hrv_res
+        S.edr_result = edr_res
+        S.window_start = start_sec
+        S.window_end = end_sec
+        S.is_windowed = (start_sec > 0.5 or end_sec < S.total_duration - 0.5)
+
+        _update_time_window_controls()
+        _refresh_ui()
+        
+        dur_str = f"{end_sec - start_sec:.1f}s"
+        ui.notify(f"Time Window: {start_sec:.1f}s - {end_sec:.1f}s ({dur_str}) • {len(peaks)} beats", color='positive')
+    except Exception as e:
+        ui.notify(f"Time window error: {e}", color='negative')
+        print(f"E: {e}")
+
+
+def _update_time_window_controls():
+    """Synchronize time window widgets with current state."""
+    if _ui.get('tw_start'):
+        _ui['tw_start'].value = round(S.window_start, 1)
+    if _ui.get('tw_end'):
+        _ui['tw_end'].value = round(S.window_end, 1)
+    if _ui.get('tw_slider'):
+        max_v = max(round(S.total_duration, 1), 1.0)
+        _ui['tw_slider'].props(f'max={max_v}')
+        _ui['tw_slider'].value = {'min': round(S.window_start, 1), 'max': round(S.window_end, 1)}
+    if _ui.get('tw_badge'):
+        if S.is_windowed:
+            dur = S.window_end - S.window_start
+            _ui['tw_badge'].set_text(f"Window: {S.window_start:.1f}s - {S.window_end:.1f}s ({dur:.1f}s)")
+            _ui['tw_badge'].props('color=amber-9')
+        else:
+            _ui['tw_badge'].set_text(f"Full Record: 0.0s - {S.total_duration:.1f}s")
+            _ui['tw_badge'].props('color=cyan-9')
+
+
 def _refresh_ui():
     """Push current analytical state into all UI cards, charts, and tabs."""
     lbl = _ui.get
     if lbl('status'):
-        lbl('status').set_text(f"File: {os.path.basename(S.file_path or 'None')} | Ch: {S.channel_name} | Rec: {S.current_record}")
+        win_info = f" [Window: {S.window_start:.1f}s-{S.window_end:.1f}s]" if S.is_windowed else ""
+        lbl('status').set_text(f"File: {os.path.basename(S.file_path or 'None')} | Ch: {S.channel_name} | Rec: {S.current_record}{win_info}")
     if lbl('bpm'):
         lbl('bpm').set_text(str(S.r_analysis.heart_rate))
 
@@ -679,10 +801,15 @@ def _refresh_ui():
                 mode='markers', name=f'R-Peaks ({len(S.peaks):,})',
                 marker=dict(color=THEME['secondary'], size=7, symbol='diamond')))
 
+            chart_title = 'Rat Electrocardiogram Waveform'
+            if S.is_windowed:
+                chart_title += f' (Time Window: {S.window_start:.1f}s - {S.window_end:.1f}s)'
+
             fig.update_layout(
                 template='plotly_dark',
                 paper_bgcolor=THEME['bg'],
                 plot_bgcolor=THEME['bg'],
+                title=chart_title,
                 margin=dict(l=40, r=20, t=30, b=30),
                 legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='right', x=1),
                 xaxis=dict(title='Time (s)', showgrid=True, gridcolor='#222736'),
@@ -727,8 +854,11 @@ def _refresh_ui():
         with arr:
             with ui.row().classes('w-full justify-between items-center mb-1'):
                 ui.label('ARRHYTHMIAS').classes('text-cyan-400 font-bold')
-                ui.button('25 MATRIX', on_click=_show_details).props(
-                    'outline dense size=xs color=cyan icon=analytics')
+                matrix_btn = ui.button('25 MATRIX').props(
+                    'outline dense size=xs color=cyan icon=analytics'
+                )
+                if _ui.get('matrix_dialog'):
+                    matrix_btn.on('click', lambda: _ui['matrix_dialog'].show(S.r_analysis, S.arrhythmia, S.detector))
 
             # Curtis-Walker Lambeth Score Badge
             sc = getattr(S.arrhythmia, 'curtis_walker_score', 0)
@@ -919,11 +1049,6 @@ def _refresh_research_suite():
                     ui.plotly(fig).classes('w-full h-full')
 
 
-def _show_details():
-    if S.r_analysis and S.arrhythmia and S.detector:
-        DetailedAnalysisDialog(S.r_analysis, S.arrhythmia, S.detector).open()
-
-
 def _show_metadata():
     MetadataDialog(S.metadata).open()
 
@@ -933,9 +1058,15 @@ def _export_excel():
         ui.notify('No data loaded to export', color='warning')
         return
     entries = S.detector.get_detailed_table(S.r_analysis, S.arrhythmia) if S.detector else None
+    
+    # Enrich metadata with window info if windowed
+    meta_copy = dict(S.metadata) if S.metadata else {}
+    if S.is_windowed:
+        meta_copy['window_info'] = f"{S.window_start:.1f}s to {S.window_end:.1f}s (Duration: {S.window_end - S.window_start:.1f}s)"
+
     path = export_to_excel(
         entries, S.r_analysis, S.arrhythmia, None,
-        metadata=S.metadata, sqi_res=S.sqi_result, wave_res=S.wave_result,
+        metadata=meta_copy, sqi_res=S.sqi_result, wave_res=S.wave_result,
         hrv_res=S.hrv_result, edr_res=S.edr_result
     )
     ui.notify(f'Excel Report Saved (5 Sheets): {path}', color='positive')
@@ -964,6 +1095,8 @@ def main_page():
 
     fp_dialog = FilePickerDialog(on_select_callback=load_and_process)
     ref_dialog = ScientificReferencesDialog()
+    matrix_dialog = DetailedAnalysisDialog()
+    _ui['matrix_dialog'] = matrix_dialog
 
     # -- TOP HEADER TOOLBAR ----------------------------------------------
     with ui.header().classes(
@@ -1001,8 +1134,56 @@ def main_page():
     # -- BODY LAYOUT -----------------------------------------------------
     with ui.row().classes('w-full py-2 px-3 gap-3 no-wrap').style('height:calc(100vh - 88px)'):
 
-        # LEFT COLUMN: Main Chart + Advanced Research Tabs (Flex Grow)
+        # LEFT COLUMN: Time Window Bar + Main Chart + Advanced Research Tabs (Flex Grow)
         with ui.column().classes('flex-grow h-full gap-2'):
+            
+            # --- TIME WINDOW CONTROLLER BAR (Dr. Saber Custom Range Feature) ---
+            with ui.row().classes(
+                'w-full bg-[#161926] border border-[#2A324B] rounded px-3 py-1 items-center justify-between gap-2 text-xs'
+            ).style('min-height: 38px'):
+                with ui.row().classes('items-center gap-2'):
+                    ui.icon('timer', color='cyan', size='xs')
+                    ui.label('TIME WINDOW:').classes('text-cyan-400 font-bold text-xs')
+                    _ui['tw_badge'] = ui.badge('Full Record', color='cyan-9').classes('text-[10px] px-2 py-0.5 font-bold')
+
+                with ui.row().classes('items-center gap-2 flex-grow max-w-[580px]'):
+                    ui.label('From:').classes('text-gray-400 text-[11px]')
+                    _ui['tw_start'] = ui.number(value=0.0, format='%.1f').props('dense dark outlined standout="bg-gray-900 text-white"').classes('w-[70px] text-xs')
+                    ui.label('s  To:').classes('text-gray-400 text-[11px]')
+                    _ui['tw_end'] = ui.number(value=0.0, format='%.1f').props('dense dark outlined standout="bg-gray-900 text-white"').classes('w-[70px] text-xs')
+                    ui.label('s').classes('text-gray-400 text-[11px]')
+
+                    _ui['tw_slider'] = ui.range(min=0.0, max=100.0, step=1.0, value={'min': 0, 'max': 100}).props(
+                        'dark dense color=cyan'
+                    ).classes('flex-grow')
+
+                    def _on_slider_change(e):
+                        val = e.value
+                        if isinstance(val, dict):
+                            if _ui.get('tw_start'):
+                                _ui['tw_start'].value = round(val.get('min', 0.0), 1)
+                            if _ui.get('tw_end'):
+                                _ui['tw_end'].value = round(val.get('max', S.total_duration), 1)
+
+                    _ui['tw_slider'].on_value_change(_on_slider_change)
+
+                with ui.row().classes('items-center gap-1'):
+                    ui.button('FULL', on_click=lambda: apply_time_window(0.0, S.total_duration)).props(
+                        'dense outline size=xs color=gray'
+                    ).classes('text-[9px]')
+                    ui.button('FIRST 2M', on_click=lambda: apply_time_window(0.0, min(120.0, S.total_duration))).props(
+                        'dense outline size=xs color=gray'
+                    ).classes('text-[9px]')
+                    ui.button('FIRST 5M', on_click=lambda: apply_time_window(0.0, min(300.0, S.total_duration))).props(
+                        'dense outline size=xs color=gray'
+                    ).classes('text-[9px]')
+                    ui.button('LAST 5M', on_click=lambda: apply_time_window(max(0.0, S.total_duration - 300.0), S.total_duration)).props(
+                        'dense outline size=xs color=gray'
+                    ).classes('text-[9px]')
+                    ui.button('ANALYZE', on_click=lambda: apply_time_window(_ui['tw_start'].value, _ui['tw_end'].value)).props(
+                        'dense size=xs color=cyan icon=play_arrow'
+                    ).classes('text-[10px] font-bold')
+
             # Primary ECG Waveform Card (60% height)
             _ui['chart'] = ui.card().classes(
                 f"w-full bg-[{THEME['header']}] border border-[{THEME['border']}] "
