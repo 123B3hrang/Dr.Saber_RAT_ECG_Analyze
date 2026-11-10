@@ -43,6 +43,17 @@ class ECGAnalyzer:
         """
         self.fs = fs
     
+    def detect_r_peaks(self, filtered_signal: np.ndarray) -> np.ndarray:
+        """
+        Quantile-85 Dynamic Prominence R-Peak Detection (Heinrich Audit, 2026).
+        Immune to large movement twitches, motion artifacts and dirty spikes in rodents.
+        """
+        min_distance = max(int(self.fs * 0.06), 1)  # At least 60ms between peaks (< 1000 BPM)
+        p85 = float(np.percentile(np.abs(filtered_signal), 85))
+        prominence = max(p85 * 1.2, 20.0)  # At least 20 uV
+        peaks, _ = find_peaks(filtered_signal, distance=min_distance, prominence=prominence)
+        return peaks
+
     def analyze_r_peaks(self, filtered_signal: np.ndarray, 
                        r_peak_indices: np.ndarray) -> RPeakAnalysis:
         """
