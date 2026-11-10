@@ -2,6 +2,7 @@
 Saber Rat ECG Analysis Tool - Advanced Research & Diagnostics Suite (Phases 7 - 12)
 ==================================================================================
 Native desktop application for rat ECG signal analysis.
+Version: v6.0.1
 Features:
 - Multi-Channel & Multi-Record support (Phase 7 - Defaults to continuous animal recording)
 - Interactive Time Window / Range Selection (Phase 12 - Analyze custom time slices)
@@ -15,8 +16,8 @@ Features:
   * Precise Wave Delineation (P, Q, R, S, T, PR, QRS, QT, QTc, ST-shift)
   * Comprehensive HRV (Time & Frequency Domain LF/HF for rats)
   * ECG-Derived Respiration (EDR - Respiration Rate & Waveform)
-- Workspace 3: Custom Arrhythmia Builder Laboratory (20 Criteria, DSI Ponemah & Lambeth II)
-- Workspace 4: Scientific References & Evidence Dossier with Direct DOI / PubMed Links
+- Custom Arrhythmia Builder Laboratory (20 Criteria, DSI Ponemah & Lambeth II)
+- Scientific References & Evidence Dossier with Direct DOI / PubMed Links
 - Swarm Motto: «به احترام هر مغز فعالی، چه ماهیچه‌ای چه دیجیتالی»
 """
 
@@ -69,17 +70,20 @@ from modules.studio_workspace import build_arrhythmia_studio_workspace
 from modules.dossier_workspace import build_scientific_dossier_workspace
 
 # =====================================================================
-# CONFIGURATION & THEME
+# CONFIGURATION & BRIGHT CYBER-MEDICAL THEME
 # =====================================================================
 THEME = {
-    'primary':   '#00F0FF',
-    'secondary': '#FF0055',
-    'accent':    '#00FF66',
-    'bg':        '#0B0F19',
-    'card':      '#121826',
-    'header':    '#0E1422',
-    'border':    '#1E293B',
-    'text':      '#E2E8F0',
+    'primary':   '#00E5FF',  # Bright Cyan
+    'secondary': '#FF1744',  # Crisp Ruby / Rose
+    'accent':    '#00E676',  # Bright Emerald
+    'warning':   '#FFB300',  # Amber
+    'bg':        '#0F172A',  # Slate 900 (Rich, brightened cyber-slate)
+    'card':      '#1E293B',  # Slate 800 (Clean, crisp card definition)
+    'header':    '#0F172A',  # Slate 900
+    'border':    '#334155',  # Slate 700 (Clear, visible borders)
+    'text':      '#F8FAFC',  # Slate 50
+    'subtext':   '#94A3B8',  # Slate 400
+    'plot_bg':   '#182234',  # Polished deep navy for plots
 }
 
 DEFAULT_FILE = "Sample/Sample 2.adicht"
@@ -122,38 +126,43 @@ def process_signal(raw_data, fs, lowcut=0.5, highcut=40.0, apply_notch=True, not
     """Signal processing pipeline: Filtering -> Quantile-85 R-Peak Detection -> Research Suite."""
     data = np.asarray(raw_data, dtype=float)
 
-    # 1. Bandpass filter (0.5 - 40 Hz standard for rat ECG)
-    filtered = bandpass_filter(data, lowcut, highcut, fs)
+    # 1. Bandpass filter (Butterworth 3rd order)
+    filtered = bandpass_filter(data, lowcut, highcut, fs, order=3)
 
-    # 2. Notch filter (50 Hz or 60 Hz)
-    if apply_notch:
-        filtered = notch_filter(filtered, notch_freq, fs)
+    # 2. Notch filter for 50Hz mains hum
+    if apply_notch and fs > notch_freq * 2:
+        try:
+            filtered = notch_filter(filtered, notch_freq, fs, Q=30)
+        except Exception:
+            pass
 
-    # 3. R-peak detection using Quantile-85 Prominence Rescue (Heinrich Benchmark 2026)
-    r_anal = ECGAnalyzer(sample_rate=fs)
-    r_results = r_anal.analyze(filtered)
-    peaks = r_results.r_peaks
+    # 3. Robust R-Peak Detection (Quantile-85 Prominence Rescue, Heinrich Audit 2026)
+    analyzer = ECGAnalyzer(fs)
+    peaks = analyzer.detect_r_peaks(filtered)
 
-    # 4. Arrhythmia detection using RatArrhythmiaDetector
-    detector = RatArrhythmiaDetector(sample_rate=fs)
-    arr_results = detector.detect(r_results, filtered_signal=filtered)
+    # Base R-peak Analysis
+    r_analysis = analyzer.analyze_r_peaks(filtered, peaks)
 
-    # 5. Advanced Research Suite (Phase 11)
-    sqi_assessor = SignalQualityAssessor(sample_rate=fs)
-    sqi_res = sqi_assessor.assess(filtered, peaks)
+    # 25 Rat Arrhythmia Detection & Burden Suite (Lambeth Conventions II)
+    detector = RatArrhythmiaDetector(fs)
+    arrhythmia_results = detector.detect_all(r_analysis, filtered)
 
-    wave_delineator = WaveDelineator(sample_rate=fs)
-    wave_res = wave_delineator.delineate(filtered, peaks)
+    # Advanced Research Suite (Phase 11)
+    sqi_assessor = SignalQualityAssessor(fs)
+    sqi_result = sqi_assessor.assess_quality(data, filtered, peaks)
 
-    hrv_analyzer = HRVAnalyzer(sample_rate=fs)
-    hrv_res = hrv_analyzer.analyze(peaks)
+    delineator = WaveDelineator(fs)
+    wave_result = delineator.delineate(filtered, peaks)
 
-    edr_extractor = EDRExtractor(sample_rate=fs)
-    edr_res = edr_extractor.extract(filtered, peaks)
+    hrv_analyzer = HRVAnalyzer(fs)
+    hrv_result = hrv_analyzer.analyze(peaks)
+
+    edr_extractor = EDRExtractor(fs)
+    edr_result = edr_extractor.extract_edr(filtered, peaks)
 
     return (
-        filtered, peaks, r_results, arr_results, detector,
-        sqi_res, wave_res, hrv_res, edr_res
+        filtered, peaks, r_analysis, arrhythmia_results, detector,
+        sqi_result, wave_result, hrv_result, edr_result
     )
 
 
@@ -169,7 +178,7 @@ class FilePickerDialog(ui.dialog):
 
         with self, ui.card().classes(
             f"w-[700px] max-w-[95vw] bg-[{THEME['card']}] text-white "
-            f"border border-[{THEME['border']}] p-4 flex flex-col gap-3"
+            f"border border-[{THEME['border']}] p-4 flex flex-col gap-3 rounded-xl shadow-2xl"
         ):
             with ui.row().classes('w-full justify-between items-center'):
                 with ui.row().classes('items-center gap-2'):
@@ -179,9 +188,9 @@ class FilePickerDialog(ui.dialog):
 
             with ui.row().classes('w-full items-center gap-2'):
                 ui.button(icon='arrow_upward', on_click=self._go_up).props('flat dense')
-                self.dir_label = ui.label(self.current_dir).classes('text-xs text-gray-400 truncate flex-grow')
+                self.dir_label = ui.label(self.current_dir).classes('text-xs text-slate-400 truncate flex-grow font-mono')
 
-            self.scroll_area = ui.scroll_area().classes('w-full h-[350px] border border-gray-700 rounded p-1')
+            self.scroll_area = ui.scroll_area().classes('w-full h-[350px] border border-slate-700 rounded-lg p-1 bg-slate-900/60')
             self._refresh_list()
 
     def _go_up(self):
@@ -204,24 +213,24 @@ class FilePickerDialog(ui.dialog):
             files = [e for e in entries if e.is_file() and e.name.lower().endswith('.adicht')]
 
             for d in dirs:
-                with ui.row().classes('w-full items-center gap-2 p-1.5 hover:bg-gray-800 rounded cursor-pointer').on(
+                with ui.row().classes('w-full items-center gap-2 p-1.5 hover:bg-slate-800 rounded cursor-pointer').on(
                     'click', lambda _, path=d.path: self._enter_dir(path)
                 ):
                     ui.icon('folder', color='yellow-5', size='xs')
-                    ui.label(d.name).classes('text-sm text-gray-300')
+                    ui.label(d.name).classes('text-sm text-slate-300')
 
             for f in files:
-                with ui.row().classes('w-full items-center justify-between p-1.5 hover:bg-cyan-950/40 rounded cursor-pointer border-b border-gray-800').on(
+                with ui.row().classes('w-full items-center justify-between p-1.5 hover:bg-cyan-950/60 rounded cursor-pointer border-b border-slate-800').on(
                     'click', lambda _, path=f.path: self._select_file(path)
                 ):
                     with ui.row().classes('items-center gap-2'):
                         ui.icon('description', color='cyan', size='xs')
-                        ui.label(f.name).classes('text-sm text-cyan-200 font-semibold')
+                        ui.label(f.name).classes('text-sm text-cyan-300 font-semibold')
                     size_kb = os.path.getsize(f.path) / 1024
-                    ui.label(f"{size_kb:.0f} KB").classes('text-xs text-gray-500')
+                    ui.label(f"{size_kb:.0f} KB").classes('text-xs text-slate-400 font-mono')
 
             if not files and not dirs:
-                ui.label('No .adicht files or folders found.').classes('text-gray-500 text-xs p-4')
+                ui.label('No .adicht files or folders found.').classes('text-slate-500 text-xs p-4')
 
     def _enter_dir(self, path):
         self.current_dir = path
@@ -238,7 +247,7 @@ class MetadataDialog(ui.dialog):
         super().__init__()
         with self, ui.card().classes(
             f"w-[600px] max-w-[95vw] bg-[{THEME['card']}] text-white "
-            f"border border-[{THEME['border']}] p-4 flex flex-col gap-3"
+            f"border border-[{THEME['border']}] p-4 flex flex-col gap-3 rounded-xl shadow-2xl"
         ):
             with ui.row().classes('w-full justify-between items-center'):
                 with ui.row().classes('items-center gap-2'):
@@ -248,11 +257,11 @@ class MetadataDialog(ui.dialog):
 
             with ui.column().classes('w-full gap-2 p-2'):
                 if not metadata:
-                    ui.label('No metadata available').classes('text-gray-400')
+                    ui.label('No metadata available').classes('text-slate-400')
                 else:
                     for k, v in metadata.items():
-                        with ui.row().classes('w-full justify-between border-b border-gray-800 pb-1'):
-                            ui.label(str(k)).classes('text-gray-400 text-xs font-semibold')
+                        with ui.row().classes('w-full justify-between border-b border-slate-700/60 pb-1'):
+                            ui.label(str(k)).classes('text-slate-400 text-xs font-semibold')
                             ui.label(str(v)).classes('text-white text-xs font-mono')
 
 
@@ -262,7 +271,7 @@ class DetailedAnalysisDialog(ui.dialog):
         self._all_rows = []
         with self, ui.card().classes(
             f"w-[1240px] max-w-[96vw] h-[800px] max-h-[92vh] bg-[{THEME['card']}] "
-            f"text-white border border-[{THEME['border']}] p-4 flex flex-col gap-3"
+            f"text-white border border-[{THEME['border']}] p-4 flex flex-col gap-3 rounded-xl shadow-2xl"
         ):
             with ui.row().classes('w-full justify-between items-center'):
                 with ui.row().classes('items-center gap-2'):
@@ -271,7 +280,7 @@ class DetailedAnalysisDialog(ui.dialog):
                         ui.label('Comprehensive Rat Arrhythmia Matrix (25 Pathologies)').classes(
                             'text-xl font-bold text-cyan-400')
                         ui.label('Arrhythmia Burden Suite, Lambeth Conventions II (Curtis & Walker), and K>=3 Noise Gate').classes(
-                            'text-xs text-gray-400')
+                            'text-xs text-slate-400')
                 
                 with ui.row().classes('items-center gap-3'):
                     self._score_badge = ui.badge('Lambeth Score: --', color='green').classes('text-xs px-2.5 py-1 font-bold')
@@ -281,7 +290,7 @@ class DetailedAnalysisDialog(ui.dialog):
                     ).classes('w-[260px] text-xs font-sans')
                     ui.button(icon='close', on_click=self.close).props('flat round dense color=white')
 
-            ui.separator().classes('bg-gray-700')
+            ui.separator().classes('bg-slate-700')
 
             columns = [
                 {'name': 'Arrhythmia',  'label': 'Arrhythmia Name',        'field': 'Arrhythmia',  'sortable': True,  'align': 'left',   'style': 'min-width:180px; font-weight:bold;'},
@@ -378,6 +387,59 @@ class DetailedAnalysisDialog(ui.dialog):
         self.open()
 
 
+class CustomArrhythmiaDialog(ui.dialog):
+    """
+    Dedicated Custom Arrhythmia Builder modal.
+    Powered by pure NiceGUI components with zero raw Vue template errors.
+    """
+    def __init__(self, manager: CustomArrhythmiaManager, app_state):
+        super().__init__()
+        with self, ui.card().classes(
+            'w-[1360px] max-w-[98vw] h-[880px] max-h-[96vh] bg-[#1E293B] text-white '
+            'border border-cyan-500/40 p-3 flex flex-col gap-2 rounded-2xl shadow-2xl overflow-hidden'
+        ):
+            with ui.row().classes('w-full justify-between items-center border-b border-slate-700 pb-2'):
+                with ui.row().classes('items-center gap-2.5'):
+                    ui.icon('tune', color='cyan', size='md').classes('p-1.5 bg-cyan-950/70 rounded-lg border border-cyan-500/30')
+                    with ui.column().classes('gap-0'):
+                        ui.label('Custom Arrhythmia Builder & Research Studio (v6.0.1)').classes(
+                            'text-base font-black text-cyan-400 tracking-wide font-sans'
+                        )
+                        ui.label('Multi-Parametric Predicate Engine (DSI Ponemah & Lambeth Conventions II Standards)').classes(
+                            'text-xs text-slate-400 font-mono'
+                        )
+                ui.button(icon='close', on_click=self.close).props('flat round dense color=white')
+
+            with ui.column().classes('w-full flex-grow overflow-hidden p-0'):
+                build_arrhythmia_studio_workspace(manager, app_state)
+
+
+class ScientificReferencesDialog(ui.dialog):
+    """
+    Dedicated Scientific References & Evidence Dossier modal (50+ Papers).
+    """
+    def __init__(self):
+        super().__init__()
+        with self, ui.card().classes(
+            'w-[1300px] max-w-[98vw] h-[860px] max-h-[96vh] bg-[#1E293B] text-white '
+            'border border-cyan-500/40 p-3 flex flex-col gap-2 rounded-2xl shadow-2xl overflow-hidden'
+        ):
+            with ui.row().classes('w-full justify-between items-center border-b border-slate-700 pb-2'):
+                with ui.row().classes('items-center gap-2.5'):
+                    ui.icon('menu_book', color='cyan', size='md').classes('p-1.5 bg-cyan-950/70 rounded-lg border border-cyan-500/30')
+                    with ui.column().classes('gap-0'):
+                        ui.label('Scientific References & Evidence Dossier (50+ Papers)').classes(
+                            'text-base font-black text-cyan-400 tracking-wide font-sans'
+                        )
+                        ui.label('International Guidelines & Peer-Reviewed Literature with Direct Links').classes(
+                            'text-xs text-slate-400'
+                        )
+                ui.button(icon='close', on_click=self.close).props('flat round dense color=white')
+
+            with ui.column().classes('w-full flex-grow overflow-hidden p-0'):
+                build_scientific_dossier_workspace()
+
+
 # =====================================================================
 # APPLICATION STATE
 # =====================================================================
@@ -438,7 +500,7 @@ def load_and_process(file_path: str):
         S.metadata = meta
         S.current_channel = 0
         
-        # In LabChart rodent files, the final record is the true multi-minute continuous experiment block
+        # In LabChart rodent files, the final record is the true continuous experiment block
         n_rec = getattr(file_obj, 'n_records', 1) if file_obj else 1
         S.current_record = max(1, n_rec)
 
@@ -451,7 +513,7 @@ def load_and_process(file_path: str):
         _reload_channel()
         ui.notify(f'Loaded {os.path.basename(file_path)} (Record {S.current_record})', color='positive')
     except Exception as exc:
-        ui.notify(f'Error loading file: {exc}', color='negative')
+        ui.notify(f'Processing Error: {exc}', color='negative')
         print(f'E: {exc}')
 
 
@@ -582,12 +644,6 @@ def _update_time_window_controls():
             _ui['tw_badge'].props('color=cyan-9')
 
 
-def _switch_workspace(tab_name: str):
-    """Switch active top-level workspace tab."""
-    if _ui.get('ws_tabs'):
-        _ui['ws_tabs'].value = tab_name
-
-
 def _refresh_ui():
     """Push current analytical state into all UI cards, charts, and tabs."""
     lbl = _ui.get
@@ -600,7 +656,7 @@ def _refresh_ui():
     severity = S.arrhythmia.severity
     sev_color = (THEME['accent'] if severity in ('Normal', 'Mild')
                  else THEME['secondary'] if severity in ('Severe', 'CRITICAL')
-                 else '#FF9500')
+                 else THEME['warning'])
     if lbl('severity'):
         lbl('severity').set_text(severity)
         lbl('severity').style(f'color:{sev_color}')
@@ -622,7 +678,7 @@ def _refresh_ui():
             fig = go.Figure()
             fig.add_trace(go.Scatter(
                 x=t_ds, y=raw_ds, mode='lines', name='Raw Signal',
-                line=dict(color='gray', width=1), opacity=0.35))
+                line=dict(color='#64748B', width=1), opacity=0.45))
             fig.add_trace(go.Scatter(
                 x=t_ds, y=flt_ds, mode='lines', name=f'Filtered ({S.units})',
                 line=dict(color=THEME['primary'], width=2)))
@@ -637,13 +693,13 @@ def _refresh_ui():
 
             fig.update_layout(
                 template='plotly_dark',
-                paper_bgcolor=THEME['bg'],
-                plot_bgcolor=THEME['bg'],
-                title=chart_title,
-                margin=dict(l=40, r=20, t=30, b=30),
+                paper_bgcolor=THEME['plot_bg'],
+                plot_bgcolor=THEME['plot_bg'],
+                title=dict(text=chart_title, font=dict(color='#F8FAFC', size=13)),
+                margin=dict(l=45, r=20, t=32, b=30),
                 legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='right', x=1),
-                xaxis=dict(title='Time (s)', showgrid=True, gridcolor='#1E293B'),
-                yaxis=dict(title=f'Voltage ({S.units})', showgrid=True, gridcolor='#1E293B'),
+                xaxis=dict(title='Time (s)', showgrid=True, gridcolor='#334155'),
+                yaxis=dict(title=f'Voltage ({S.units})', showgrid=True, gridcolor='#334155'),
             )
             ui.plotly(fig).classes('w-full h-full')
 
@@ -652,30 +708,30 @@ def _refresh_ui():
     if stats:
         stats.clear()
         with stats:
-            ui.label('R-PEAK METRICS').classes('text-cyan-400 font-bold text-xs mb-2')
+            ui.label('R-PEAK METRICS').classes('text-cyan-400 font-bold text-xs mb-2 tracking-wide')
             with ui.grid(columns=2).classes('w-full gap-2 text-xs'):
                 with ui.column().classes('gap-0'):
-                    ui.label('Mean RR:').classes('text-gray-500 text-xs')
+                    ui.label('Mean RR:').classes('text-slate-400 text-xs')
                     ui.label(f"{S.r_analysis.rr_mean * 1000:.1f} ms").classes('font-bold text-sm text-white font-mono')
                 with ui.column().classes('gap-0'):
-                    ui.label('RR Std:').classes('text-gray-500 text-xs')
+                    ui.label('RR Std:').classes('text-slate-400 text-xs')
                     ui.label(f"{S.r_analysis.rr_std * 1000:.1f} ms").classes('font-bold text-sm text-white font-mono')
                 with ui.column().classes('gap-0'):
-                    ui.label('Variability:').classes('text-gray-500 text-xs')
+                    ui.label('Variability:').classes('text-slate-400 text-xs')
                     ui.label(f"{S.r_analysis.rr_cv:.1f}%").classes('font-bold text-sm text-cyan-400 font-mono')
                 with ui.column().classes('gap-0'):
-                    ui.label('Rhythm:').classes('text-gray-500 text-xs')
+                    ui.label('Rhythm:').classes('text-slate-400 text-xs')
                     reg = S.r_analysis.is_regular
                     ui.label('Regular' if reg else 'Irregular').classes('font-bold text-sm').style(
-                        f"color:{THEME['accent'] if reg else '#FFA500'}"
+                        f"color:{THEME['accent'] if reg else THEME['warning']}"
                     )
                 with ui.column().classes('gap-0'):
-                    ui.label('Signal Quality:').classes('text-gray-500 text-xs')
+                    ui.label('Signal Quality:').classes('text-slate-400 text-xs')
                     ui.label(S.sqi_result.quality_grade).classes('font-bold text-sm text-cyan-400')
                 with ui.column().classes('gap-0'):
-                    ui.label('Lambeth Score:').classes('text-gray-500 text-xs')
+                    ui.label('Lambeth Score:').classes('text-slate-400 text-xs')
                     sc = getattr(S.arrhythmia, 'curtis_walker_score', 0)
-                    ui.label(f"{sc} / 6").classes('font-bold text-sm text-yellow-400 font-mono')
+                    ui.label(f"{sc} / 6").classes('font-bold text-sm text-amber-400 font-mono')
 
     # -- ARRHYTHMIAS PANEL -----------------------------------------------
     arr = _ui.get('arr')
@@ -683,59 +739,60 @@ def _refresh_ui():
         arr.clear()
         with arr:
             with ui.row().classes('w-full justify-between items-center mb-1'):
-                ui.label('ARRHYTHMIAS').classes('text-cyan-400 font-bold text-xs')
+                ui.label('ARRHYTHMIAS').classes('text-cyan-400 font-bold text-xs tracking-wide')
                 with ui.row().classes('items-center gap-1'):
-                    ui.button('BUILDER', on_click=lambda: _switch_workspace('studio')).props(
-                        'outline dense size=xs color=accent icon=tune'
-                    )
+                    if _ui.get('builder_dialog'):
+                        ui.button('BUILDER', on_click=_ui['builder_dialog'].open).props(
+                            'outline dense size=xs color=accent icon=tune'
+                        ).classes('font-bold text-[10px]')
                     matrix_btn = ui.button('25 MATRIX').props(
                         'outline dense size=xs color=cyan icon=analytics'
-                    )
+                    ).classes('font-bold text-[10px]')
                     if _ui.get('matrix_dialog'):
                         matrix_btn.on('click', lambda: _ui['matrix_dialog'].show(S.r_analysis, S.arrhythmia, S.detector))
 
             # Curtis-Walker Lambeth Score Badge
             sc = getattr(S.arrhythmia, 'curtis_walker_score', 0)
             sc_color = 'green' if sc == 0 else 'orange' if sc <= 2 else 'red'
-            with ui.row().classes('w-full justify-between items-center bg-gray-900/60 px-2 py-1 rounded mb-1'):
-                ui.label('Lambeth Score:').classes('text-[10px] text-gray-400')
+            with ui.row().classes('w-full justify-between items-center bg-slate-900/80 px-2 py-1 rounded border border-slate-700/60 mb-1'):
+                ui.label('Lambeth Score:').classes('text-[10px] text-slate-400')
                 ui.badge(f"{sc}/6", color=sc_color).classes('text-[10px] font-bold font-mono')
 
             if not S.arrhythmia.detected_arrhythmias:
-                ui.label('Normal Sinus Rhythm (Rat)').classes('text-green-400 italic text-xs')
+                ui.label('Normal Sinus Rhythm (Rat)').classes('text-emerald-400 italic text-xs')
             else:
                 for det in S.arrhythmia.detected_arrhythmias:
                     ui.label(det).classes(
-                        'text-white bg-red-900/50 border border-red-500 '
-                        'rounded px-2 py-0.5 mt-0.5 text-xs')
+                        'text-white bg-red-950/70 border border-red-500/80 '
+                        'rounded px-2 py-0.5 mt-0.5 text-xs font-semibold')
 
             # Suspected findings
             if hasattr(S.arrhythmia, 'suspected_arrhythmias') and S.arrhythmia.suspected_arrhythmias:
-                ui.label('SUSPECTED / TRANSIENT (<3 events)').classes('text-orange-400 font-bold text-[10px] mt-1.5')
+                ui.label('SUSPECTED / TRANSIENT (<3 events)').classes('text-amber-400 font-bold text-[10px] mt-1.5')
                 for s_det in S.arrhythmia.suspected_arrhythmias:
                     ui.label(s_det).classes(
-                        'text-white bg-orange-950/50 border border-orange-600 '
+                        'text-white bg-amber-950/70 border border-amber-600/80 '
                         'rounded px-2 py-0.5 mt-0.5 text-[11px]')
 
-            ui.separator().classes('my-2 bg-gray-700')
+            ui.separator().classes('my-2 bg-slate-700')
             ui.label('RECOMMENDATIONS').classes('text-white font-bold text-xs mb-1')
             for rec in S.arrhythmia.recommendations:
-                ui.label(f'• {rec}').classes('text-gray-400 text-[11px]')
+                ui.label(f'• {rec}').classes('text-slate-300 text-[11px]')
 
     # -- RESEARCH SUITE TAB PANELS (Phase 11) -----------------------------
     _refresh_research_suite()
 
 
 def _refresh_research_suite():
-    """Update Wave Delineation, HRV, SQI, and EDR tab contents in Workspace 2."""
+    """Update Wave Delineation, HRV, SQI, and EDR tab contents."""
     # 1. Wave Delineation
     wave_card = _ui.get('tab_wave')
     if wave_card and S.wave_result:
         wave_card.clear()
         with wave_card:
-            with ui.row().classes('w-full h-full gap-4'):
-                with ui.column().classes('w-[300px] gap-2'):
-                    ui.label('CLINICAL INTERVALS (RAT)').classes('text-cyan-400 font-bold text-xs')
+            with ui.row().classes('w-full h-full gap-3 no-wrap'):
+                with ui.column().classes('w-[280px] min-w-[270px] gap-1.5 overflow-y-auto pr-1'):
+                    ui.label('CLINICAL INTERVALS (RAT)').classes('text-cyan-400 font-bold text-xs mb-1')
                     w = S.wave_result
                     metrics = [
                         ('PR Interval', f"{w.pr_interval_ms} ms", 'Normal: 35-55ms'),
@@ -748,20 +805,20 @@ def _refresh_research_suite():
                         ('T-Wave Amplitude', f"{w.t_amplitude_mv:.3f} mV", 'Lead II'),
                     ]
                     for title, val, sub in metrics:
-                        with ui.row().classes('w-full justify-between items-center bg-gray-900/60 p-2 rounded border border-gray-800'):
-                            ui.label(title).classes('text-gray-400 text-xs')
+                        with ui.row().classes('w-full justify-between items-center bg-slate-900/70 p-1.5 rounded border border-slate-700/60'):
+                            ui.label(title).classes('text-slate-400 text-xs')
                             with ui.column().classes('items-end gap-0'):
                                 ui.label(val).classes('font-bold text-white text-xs font-mono')
-                                ui.label(sub).classes('text-gray-500 text-[9px]')
+                                ui.label(sub).classes('text-slate-500 text-[9px]')
 
-                with ui.card().classes('flex-grow h-full bg-[#0E1524] border border-slate-800 p-0 rounded-xl overflow-hidden'):
+                with ui.card().classes('flex-grow h-full bg-[#182234] border border-slate-700 p-0 rounded-lg overflow-hidden'):
                     fig = go.Figure()
                     fig.add_trace(go.Scatter(
                         x=S.wave_result.representative_beat_t,
                         y=S.wave_result.representative_beat_v,
                         mode='lines',
                         name='Averaged Rat Complex',
-                        line=dict(color=THEME['primary'], width=2.5)
+                        line=dict(color=THEME['primary'], width=2)
                     ))
                     fp = S.wave_result.focal_points
                     pts_x = [fp['P'], fp['Q'], fp['R'], fp['S'], fp['T']]
@@ -778,16 +835,16 @@ def _refresh_research_suite():
                         text=['P', 'Q', 'R', 'S', 'T'],
                         textposition='top center',
                         name='Fiducial Points',
-                        marker=dict(color=['#FFD700', '#FF8C00', '#FF0055', '#9400D3', '#00FF66'], size=10)
+                        marker=dict(color=['#FFD700', '#FF8C00', '#FF0055', '#9400D3', '#00FF66'], size=9)
                     ))
                     fig.update_layout(
                         template='plotly_dark',
-                        paper_bgcolor=THEME['bg'],
-                        plot_bgcolor=THEME['bg'],
-                        title='Averaged P-Q-R-S-T Morphological Complex (Fiducial Annotations)',
-                        margin=dict(l=45, r=25, t=40, b=35),
-                        xaxis=dict(title='Time relative to R-peak (ms)', showgrid=True, gridcolor='#1E293B'),
-                        yaxis=dict(title=f'Voltage ({S.units})', showgrid=True, gridcolor='#1E293B'),
+                        paper_bgcolor=THEME['plot_bg'],
+                        plot_bgcolor=THEME['plot_bg'],
+                        title=dict(text='Averaged P-Q-R-S-T Morphological Complex', font=dict(color='#F8FAFC', size=12)),
+                        margin=dict(l=40, r=20, t=30, b=28),
+                        xaxis=dict(title='Time relative to R-peak (ms)', showgrid=True, gridcolor='#334155'),
+                        yaxis=dict(title=f'Voltage ({S.units})', showgrid=True, gridcolor='#334155'),
                     )
                     ui.plotly(fig).classes('w-full h-full')
 
@@ -796,9 +853,9 @@ def _refresh_research_suite():
     if hrv_card and S.hrv_result:
         hrv_card.clear()
         with hrv_card:
-            with ui.row().classes('w-full h-full gap-4'):
-                with ui.column().classes('w-[300px] gap-2'):
-                    ui.label('HRV PARAMETERS (RODENT)').classes('text-cyan-400 font-bold text-xs')
+            with ui.row().classes('w-full h-full gap-3 no-wrap'):
+                with ui.column().classes('w-[280px] min-w-[270px] gap-1.5 overflow-y-auto pr-1'):
+                    ui.label('HRV PARAMETERS (RODENT)').classes('text-cyan-400 font-bold text-xs mb-1')
                     h = S.hrv_result
                     hrv_items = [
                         ('Mean RR', f"{h.mean_rr_ms:.1f} ms", 'Normal: 120-240ms'),
@@ -810,13 +867,13 @@ def _refresh_research_suite():
                         ('LF/HF Ratio', f"{h.lf_hf_ratio:.2f}", 'Autonomic Balance'),
                     ]
                     for title, val, sub in hrv_items:
-                        with ui.row().classes('w-full justify-between items-center bg-gray-900/60 p-2 rounded border border-gray-800'):
-                            ui.label(title).classes('text-gray-400 text-xs')
+                        with ui.row().classes('w-full justify-between items-center bg-slate-900/70 p-1.5 rounded border border-slate-700/60'):
+                            ui.label(title).classes('text-slate-400 text-xs')
                             with ui.column().classes('items-end gap-0'):
                                 ui.label(val).classes('font-bold text-white text-xs font-mono')
-                                ui.label(sub).classes('text-gray-500 text-[9px]')
+                                ui.label(sub).classes('text-slate-500 text-[9px]')
 
-                with ui.card().classes('flex-grow h-full bg-[#0E1524] border border-slate-800 p-0 rounded-xl overflow-hidden'):
+                with ui.card().classes('flex-grow h-full bg-[#182234] border border-slate-700 p-0 rounded-lg overflow-hidden'):
                     fig = go.Figure()
                     fig.add_trace(go.Scatter(
                         x=S.hrv_result.freq_axis,
@@ -828,12 +885,12 @@ def _refresh_research_suite():
                     ))
                     fig.update_layout(
                         template='plotly_dark',
-                        paper_bgcolor=THEME['bg'],
-                        plot_bgcolor=THEME['bg'],
-                        title='Rat HRV Power Spectral Density (LF: 0.04-1.0Hz | HF: 1.0-3.0Hz)',
-                        margin=dict(l=45, r=25, t=40, b=35),
-                        xaxis=dict(title='Frequency (Hz)', showgrid=True, gridcolor='#1E293B'),
-                        yaxis=dict(title='Power (ms²/Hz)', showgrid=True, gridcolor='#1E293B'),
+                        paper_bgcolor=THEME['plot_bg'],
+                        plot_bgcolor=THEME['plot_bg'],
+                        title=dict(text='Rat HRV Power Spectral Density (LF: 0.04-1.0Hz | HF: 1.0-3.0Hz)', font=dict(color='#F8FAFC', size=12)),
+                        margin=dict(l=40, r=20, t=30, b=28),
+                        xaxis=dict(title='Frequency (Hz)', showgrid=True, gridcolor='#334155'),
+                        yaxis=dict(title='Power (ms²/Hz)', showgrid=True, gridcolor='#334155'),
                     )
                     ui.plotly(fig).classes('w-full h-full')
 
@@ -842,9 +899,9 @@ def _refresh_research_suite():
     if edr_card and S.edr_result:
         edr_card.clear()
         with edr_card:
-            with ui.row().classes('w-full h-full gap-4'):
-                with ui.column().classes('w-[300px] gap-2'):
-                    ui.label('ECG-DERIVED RESPIRATION (EDR)').classes('text-cyan-400 font-bold text-xs')
+            with ui.row().classes('w-full h-full gap-3 no-wrap'):
+                with ui.column().classes('w-[280px] min-w-[270px] gap-1.5 overflow-y-auto pr-1'):
+                    ui.label('ECG-DERIVED RESPIRATION (EDR)').classes('text-cyan-400 font-bold text-xs mb-1')
                     e = S.edr_result
                     q = S.sqi_result
                     items = [
@@ -856,29 +913,29 @@ def _refresh_research_suite():
                         ('Relative Power (pSQI)', f"{q.relative_power_sqi}", 'QRS Energy vs Noise'),
                     ]
                     for title, val, sub in items:
-                        with ui.row().classes('w-full justify-between items-center bg-gray-900/60 p-2 rounded border border-gray-800'):
-                            ui.label(title).classes('text-gray-400 text-xs')
+                        with ui.row().classes('w-full justify-between items-center bg-slate-900/70 p-1.5 rounded border border-slate-700/60'):
+                            ui.label(title).classes('text-slate-400 text-xs')
                             with ui.column().classes('items-end gap-0'):
                                 ui.label(val).classes('font-bold text-white text-xs font-mono')
-                                ui.label(sub).classes('text-gray-500 text-[9px]')
+                                ui.label(sub).classes('text-slate-500 text-[9px]')
 
-                with ui.card().classes('flex-grow h-full bg-[#0E1524] border border-slate-800 p-0 rounded-xl overflow-hidden'):
+                with ui.card().classes('flex-grow h-full bg-[#182234] border border-slate-700 p-0 rounded-lg overflow-hidden'):
                     fig = go.Figure()
                     fig.add_trace(go.Scatter(
                         x=S.edr_result.respiration_time,
                         y=S.edr_result.respiration_signal,
                         mode='lines',
                         name='Thoracic Breathing Signal (EDR)',
-                        line=dict(color='#00F0FF', width=2)
+                        line=dict(color='#00E5FF', width=2)
                     ))
                     fig.update_layout(
                         template='plotly_dark',
-                        paper_bgcolor=THEME['bg'],
-                        plot_bgcolor=THEME['bg'],
-                        title='ECG-Derived Respiration Waveform (First 15s thoracic amplitude trace)',
-                        margin=dict(l=45, r=25, t=40, b=35),
-                        xaxis=dict(title='Time (s)', showgrid=True, gridcolor='#1E293B'),
-                        yaxis=dict(title='Respiratory Modulation', showgrid=True, gridcolor='#1E293B'),
+                        paper_bgcolor=THEME['plot_bg'],
+                        plot_bgcolor=THEME['plot_bg'],
+                        title=dict(text='ECG-Derived Respiration Waveform (First 15s)', font=dict(color='#F8FAFC', size=12)),
+                        margin=dict(l=40, r=20, t=30, b=28),
+                        xaxis=dict(title='Time (s)', showgrid=True, gridcolor='#334155'),
+                        yaxis=dict(title='Respiratory Modulation', showgrid=True, gridcolor='#334155'),
                     )
                     ui.plotly(fig).classes('w-full h-full')
 
@@ -903,7 +960,7 @@ def _export_excel():
         metadata=meta_copy, sqi_res=S.sqi_result, wave_res=S.wave_result,
         hrv_res=S.hrv_result, edr_res=S.edr_result
     )
-    ui.notify(f'Excel Report (5 Sheets) Saved: Documents/Dakhm3/DrSaberECG/Reports/{os.path.basename(path)}', color='positive')
+    ui.notify(f'Excel Report Saved: Documents/Dakhm3/DrSaberECG/Reports/{os.path.basename(path)}', color='positive')
 
 
 def _export_csv():
@@ -929,24 +986,26 @@ def main_page():
             padding: 0 !important;
             width: 100vw !important;
             height: 100vh !important;
+            max-height: 100vh !important;
             overflow: hidden !important;
-            background: #0B0F19 !important; 
+            background: #0F172A !important; 
             font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
-            color: #F3F4F6;
+            color: #F8FAFC;
         }
         .q-layout, .q-page-container {
             height: 100vh !important;
             max-height: 100vh !important;
             overflow: hidden !important;
-            padding: 0 !important;
-            margin: 0 !important;
+            padding-top: 54px !important;
+            padding-bottom: 34px !important;
+            box-sizing: border-box !important;
         }
-        .app-viewport {
-            height: calc(100vh - 56px - 34px) !important;
-            max-height: calc(100vh - 56px - 34px) !important;
+        .main-viewport {
+            height: calc(100vh - 54px - 34px) !important;
+            max-height: calc(100vh - 54px - 34px) !important;
             width: 100% !important;
             overflow: hidden !important;
-            background: transparent !important;
+            box-sizing: border-box !important;
         }
         .font-mono, .mono, [data-mono] {
             font-family: 'JetBrains Mono', monospace !important;
@@ -956,203 +1015,198 @@ def main_page():
             font-family: 'Vazirmatn', 'Segoe UI', Tahoma, Arial, sans-serif !important;
         }
         ::-webkit-scrollbar { width:6px; height:6px }
-        ::-webkit-scrollbar-track { background:#0B0F19 }
-        ::-webkit-scrollbar-thumb { background:#1E293B; border-radius:3px }
-        ::-webkit-scrollbar-thumb:hover { background:#334155 }
+        ::-webkit-scrollbar-track { background:#0F172A }
+        ::-webkit-scrollbar-thumb { background:#334155; border-radius:3px }
+        ::-webkit-scrollbar-thumb:hover { background:#475569 }
     </style>
     ''')
 
-    # Storage SSOT Initialization
+    # Storage SSOT & Persistent Dialogs Initialization
     ensure_workspace_initialized()
     custom_manager = CustomArrhythmiaManager()
+    
+    # Dialogs
+    builder_dialog = CustomArrhythmiaDialog(custom_manager, S)
+    _ui['builder_dialog'] = builder_dialog
 
     fp_dialog = FilePickerDialog(on_select_callback=load_and_process)
+    ref_dialog = ScientificReferencesDialog()
+    _ui['ref_dialog'] = ref_dialog
+
     matrix_dialog = DetailedAnalysisDialog()
     _ui['matrix_dialog'] = matrix_dialog
 
-    # -- TOP HEADER TOOLBAR (56px) ---------------------------------------
+    # -- TOP HEADER TOOLBAR (54px Fixed, Single-line, No Wrap) -----------
     with ui.header().classes(
-        'bg-[#0E1422] border-b border-[#1E293B] px-4 py-0 flex justify-between items-center h-[56px] z-50'
+        'bg-[#0F172A] border-b border-[#334155] px-4 py-0 flex justify-between items-center h-[54px] z-50 no-wrap'
     ):
         # Left: Brand & Product Identity
-        with ui.row().classes('items-center gap-2.5'):
-            ui.icon('monitor_heart', size='md', color='cyan').classes('p-1.5 bg-cyan-950/60 rounded-lg border border-cyan-500/30')
+        with ui.row().classes('items-center gap-2.5 no-wrap shrink-0'):
+            ui.icon('monitor_heart', size='md', color='cyan').classes('p-1.5 bg-cyan-950/70 rounded-lg border border-cyan-500/40')
             with ui.column().classes('gap-0'):
-                with ui.row().classes('items-center gap-2'):
+                with ui.row().classes('items-center gap-2 no-wrap'):
                     ui.label('DR. SABER RAT ECG ANALYSIS').classes('text-sm font-black text-cyan-400 tracking-wider font-sans')
-                    ui.badge('v6.0', color='cyan-9').classes('text-[9px] px-1.5 py-0 font-bold font-mono')
-                ui.label('Electrophysiological Research Workstation').classes('text-[10px] text-gray-400 font-mono')
+                    ui.badge('v6.0.1', color='cyan-9').classes('text-[9px] px-1.5 py-0 font-bold font-mono')
+                ui.label('Research & Clinical Workstation (Phases 7 - 12)').classes('text-[10px] text-slate-400 font-mono')
 
-        # Center: 4-Workspace Navigation Tabs
-        _ui['ws_tabs'] = ui.tabs().props('dense no-caps inline-label active-color=cyan-3 indicator-color=cyan text-color=grey-5').classes('bg-slate-900/80 px-2 py-0.5 rounded-xl border border-slate-800')
-        with _ui['ws_tabs']:
-            ui.tab('workstation', label='Workstation', icon='monitor_heart').classes('text-xs font-semibold px-3 py-1')
-            ui.tab('research', label='Research Suite', icon='biotech').classes('text-xs font-semibold px-3 py-1')
-            ui.tab('studio', label='Arrhythmia Studio', icon='tune').classes('text-xs font-semibold px-3 py-1')
-            ui.tab('dossier', label='Scientific Dossier', icon='menu_book').classes('text-xs font-semibold px-3 py-1')
-
-        # Right: Multi-Channel / Multi-Record & System Actions
-        with ui.row().classes('items-center gap-2'):
+        # Right: Selectors & Actions (Clean, tight spacing)
+        with ui.row().classes('items-center gap-2 no-wrap shrink-0'):
             _ui['channel_select'] = ui.select(
                 {0: 'ECG (uV)'},
                 value=0,
                 on_change=lambda e: _on_channel_changed(e.value)
-            ).props('dense options-dense dark standout="bg-gray-800 text-white"').classes('w-[160px] text-xs font-mono')
+            ).props('dense options-dense dark standout="bg-slate-800 text-white"').classes('w-[155px] text-xs font-mono')
 
             _ui['record_select'] = ui.select(
                 {1: 'Rec 1'},
                 value=1,
                 on_change=lambda e: _on_record_changed(e.value)
-            ).props('dense options-dense dark standout="bg-gray-800 text-white"').classes('w-[150px] text-xs font-mono')
+            ).props('dense options-dense dark standout="bg-slate-800 text-white"').classes('w-[155px] text-xs font-mono')
 
-            ui.button('FILE', on_click=fp_dialog.open).props('icon=folder_open outline color=cyan size=sm dense').classes('px-2.5 font-bold')
-            ui.button('INFO', on_click=_show_metadata).props('icon=info outline color=yellow size=sm dense').classes('px-2.5 font-bold')
-            
-            with ui.button('EXPORT', color='green').props('icon=download size=sm dense').classes('px-2.5 font-bold'):
+            ui.button('BUILD ARRHYTHMIA', on_click=builder_dialog.open).props(
+                'icon=tune outline color=accent size=sm dense'
+            ).classes('px-2.5 font-bold text-xs')
+
+            ui.button('FILE', on_click=fp_dialog.open).props(
+                'icon=folder_open outline color=cyan size=sm dense'
+            ).classes('px-2 font-bold text-xs')
+
+            ui.button('INFO', on_click=_show_metadata).props(
+                'icon=info outline color=yellow size=sm dense'
+            ).classes('px-2 font-bold text-xs')
+
+            with ui.button('EXPORT', color='green').props('icon=download size=sm dense').classes('px-2.5 font-bold text-xs'):
                 with ui.menu():
                     ui.menu_item('Excel Report (5 Sheets)', on_click=_export_excel)
                     ui.menu_item('Raw Signal (CSV)', on_click=_export_csv)
 
-    # -- BODY LAYOUT (4 Workspaces via Tab Panels) -----------------------
-    with ui.tab_panels(_ui['ws_tabs'], value='workstation').classes('w-full app-viewport p-0 m-0'):
-        
-        # -----------------------------------------------------------------
-        # WORKSPACE 1: WORKSTATION (Primary Diagnostic ECG View)
-        # -----------------------------------------------------------------
-        with ui.tab_panel('workstation').classes('w-full h-full p-2.5 m-0 overflow-hidden'):
-            with ui.row().classes('w-full h-full gap-2.5 no-wrap'):
-                
-                # LEFT: Time Window Bar + Full Height ECG Plot
-                with ui.column().classes('flex-grow h-full gap-2 overflow-hidden'):
-                    
-                    # Time Window Controller Bar (Phase 12)
-                    with ui.row().classes(
-                        'w-full bg-[#12151E] border border-[#1E293B] rounded-lg px-3 py-1 items-center justify-between gap-2 text-xs'
-                    ).style('min-height: 38px; height: 38px;'):
-                        with ui.row().classes('items-center gap-2'):
-                            ui.icon('timer', color='cyan', size='xs')
-                            ui.label('TIME WINDOW:').classes('text-cyan-400 font-bold text-xs')
-                            _ui['tw_badge'] = ui.badge('Full Record', color='cyan-9').classes('text-[10px] px-2 py-0.5 font-bold font-mono')
+    # -- BODY LAYOUT (The Unified Screen with Top ECG & Bottom Research Tabs) -
+    with ui.row().classes('w-full h-full px-3 py-2 gap-2.5 no-wrap main-viewport'):
 
-                        with ui.row().classes('items-center gap-2 flex-grow max-w-[620px]'):
-                            ui.label('From:').classes('text-gray-400 text-[11px]')
-                            _ui['tw_start'] = ui.number(value=0.0, format='%.1f').props('dense dark outlined standout="bg-gray-900 text-white"').classes('w-[70px] text-xs font-mono')
-                            ui.label('s  To:').classes('text-gray-400 text-[11px]')
-                            _ui['tw_end'] = ui.number(value=0.0, format='%.1f').props('dense dark outlined standout="bg-gray-900 text-white"').classes('w-[70px] text-xs font-mono')
-                            ui.label('s').classes('text-gray-400 text-[11px]')
+        # LEFT COLUMN: Time Window Bar + Main Chart + Advanced Research Tabs (Flex Grow)
+        with ui.column().classes('flex-grow h-full gap-2 overflow-hidden'):
+            
+            # --- TIME WINDOW CONTROLLER BAR (Dr. Saber Custom Range Feature) ---
+            with ui.row().classes(
+                'w-full bg-[#1E293B] border border-[#334155] rounded-lg px-3 py-1 items-center justify-between gap-2 text-xs shrink-0'
+            ).style('height: 38px; min-height: 38px; max-height: 38px;'):
+                with ui.row().classes('items-center gap-2 no-wrap shrink-0'):
+                    ui.icon('timer', color='cyan', size='xs')
+                    ui.label('TIME WINDOW:').classes('text-cyan-400 font-bold text-xs')
+                    _ui['tw_badge'] = ui.badge('Full Record', color='cyan-9').classes('text-[10px] px-2 py-0.5 font-bold font-mono')
 
-                            _ui['tw_slider'] = ui.range(min=0.0, max=100.0, step=1.0, value={'min': 0, 'max': 100}).props(
-                                'dark dense color=cyan'
-                            ).classes('flex-grow')
+                with ui.row().classes('items-center gap-1.5 flex-grow max-w-[620px] no-wrap'):
+                    ui.label('From:').classes('text-slate-400 text-[11px]')
+                    _ui['tw_start'] = ui.number(value=0.0, format='%.1f').props(
+                        'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs px-0" standout="bg-slate-900 text-white"'
+                    ).classes('w-[68px] text-xs font-mono')
+                    ui.label('s  To:').classes('text-slate-400 text-[11px]')
+                    _ui['tw_end'] = ui.number(value=0.0, format='%.1f').props(
+                        'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs px-0" standout="bg-slate-900 text-white"'
+                    ).classes('w-[68px] text-xs font-mono')
+                    ui.label('s').classes('text-slate-400 text-[11px]')
 
-                            def _on_slider_change(e):
-                                val = e.value
-                                if isinstance(val, dict):
-                                    if _ui.get('tw_start'):
-                                        _ui['tw_start'].value = round(val.get('min', 0.0), 1)
-                                    if _ui.get('tw_end'):
-                                        _ui['tw_end'].value = round(val.get('max', S.total_duration), 1)
+                    _ui['tw_slider'] = ui.range(min=0.0, max=100.0, step=1.0, value={'min': 0, 'max': 100}).props(
+                        'dark dense color=cyan'
+                    ).classes('flex-grow')
 
-                            _ui['tw_slider'].on_value_change(_on_slider_change)
+                    def _on_slider_change(e):
+                        val = e.value
+                        if isinstance(val, dict):
+                            if _ui.get('tw_start'):
+                                _ui['tw_start'].value = round(val.get('min', 0.0), 1)
+                            if _ui.get('tw_end'):
+                                _ui['tw_end'].value = round(val.get('max', S.total_duration), 1)
 
-                        with ui.row().classes('items-center gap-1'):
-                            ui.button('FULL', on_click=lambda: apply_time_window(0.0, S.total_duration)).props(
-                                'dense outline size=xs color=gray'
-                            ).classes('text-[9px]')
-                            ui.button('FIRST 2M', on_click=lambda: apply_time_window(0.0, min(120.0, S.total_duration))).props(
-                                'dense outline size=xs color=gray'
-                            ).classes('text-[9px]')
-                            ui.button('FIRST 5M', on_click=lambda: apply_time_window(0.0, min(300.0, S.total_duration))).props(
-                                'dense outline size=xs color=gray'
-                            ).classes('text-[9px]')
-                            ui.button('LAST 5M', on_click=lambda: apply_time_window(max(0.0, S.total_duration - 300.0), S.total_duration)).props(
-                                'dense outline size=xs color=gray'
-                            ).classes('text-[9px]')
-                            ui.button('ANALYZE', on_click=lambda: apply_time_window(_ui['tw_start'].value, _ui['tw_end'].value)).props(
-                                'dense size=xs color=cyan icon=play_arrow'
-                            ).classes('text-[10px] font-bold')
+                    _ui['tw_slider'].on_value_change(_on_slider_change)
 
-                    # Primary ECG Waveform Card (Gains full vertical real estate!)
-                    _ui['chart'] = ui.card().classes(
-                        'w-full flex-grow bg-[#12151E] border border-[#1E293B] rounded-xl p-0 flex items-center justify-center overflow-hidden'
-                    )
-                    with _ui['chart']:
-                        ui.label('Select an .adicht file to begin analysis').classes('text-gray-500 font-sans')
+                with ui.row().classes('items-center gap-1 no-wrap shrink-0'):
+                    ui.button('FULL', on_click=lambda: apply_time_window(0.0, S.total_duration)).props(
+                        'dense outline size=xs color=gray'
+                    ).classes('text-[9px]')
+                    ui.button('FIRST 2M', on_click=lambda: apply_time_window(0.0, min(120.0, S.total_duration))).props(
+                        'dense outline size=xs color=gray'
+                    ).classes('text-[9px]')
+                    ui.button('FIRST 5M', on_click=lambda: apply_time_window(0.0, min(300.0, S.total_duration))).props(
+                        'dense outline size=xs color=gray'
+                    ).classes('text-[9px]')
+                    ui.button('LAST 5M', on_click=lambda: apply_time_window(max(0.0, S.total_duration - 300.0), S.total_duration)).props(
+                        'dense outline size=xs color=gray'
+                    ).classes('text-[9px]')
+                    ui.button('ANALYZE', on_click=lambda: apply_time_window(_ui['tw_start'].value, _ui['tw_end'].value)).props(
+                        'dense size=xs color=cyan icon=play_arrow'
+                    ).classes('text-[10px] font-bold')
 
-                # RIGHT: Clinical Panels & Arrhythmias (Width 320px)
-                with ui.column().classes('w-[320px] min-w-[310px] h-full gap-2 overflow-y-auto pr-1'):
-                    # Top Cards: Heart Rate & Severity
-                    with ui.row().classes('w-full gap-2 h-[95px]'):
-                        with ui.card().classes(
-                            'w-1/2 h-full bg-[#121826] border-l-4 border-cyan-400 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-800'
-                        ):
-                            ui.label('HEART RATE').classes('text-gray-400 text-[10px] tracking-wider font-bold')
-                            _ui['bpm'] = ui.label('--').classes('text-3xl font-black text-white self-center font-mono')
-                            ui.label('BPM (RAT)').classes('text-gray-500 text-[9px] self-end font-mono')
+            # Primary ECG Waveform Card (50% height of available chart area)
+            _ui['chart'] = ui.card().classes(
+                'w-full bg-[#182234] border border-[#334155] rounded-xl p-0 flex items-center justify-center overflow-hidden'
+            ).style('height: calc((100% - 46px) * 0.50); min-height: 0;')
+            with _ui['chart']:
+                ui.label('Select an .adicht file to begin analysis').classes('text-slate-400 font-sans')
 
-                        with ui.card().classes(
-                            'w-1/2 h-full bg-[#121826] border-l-4 border-yellow-500 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-800'
-                        ):
-                            ui.label('SEVERITY').classes('text-gray-400 text-[10px] tracking-wider font-bold')
-                            _ui['severity'] = ui.label('--').classes('text-base font-bold text-white self-center text-center')
-                            _ui['sqi_badge'] = ui.label('--').classes('text-[9px] text-cyan-400 self-end font-mono')
+            # Research Suite Tabs Card (50% height of available chart area)
+            with ui.card().classes(
+                'w-full bg-[#1E293B] border border-[#334155] rounded-xl p-2 overflow-hidden'
+            ).style('height: calc((100% - 46px) * 0.50); min-height: 0;'):
+                with ui.tabs().props('dense active-color=cyan-3 indicator-color=cyan text-color=grey-4').classes('w-full border-b border-slate-700/60 pb-1') as tabs:
+                    tab_waves = ui.tab('WAVE DELINEATION (P-Q-R-S-T)', icon='show_chart').classes('text-xs font-semibold px-2 py-0.5')
+                    tab_hrv   = ui.tab('HRV ANALYSIS (LF/HF)', icon='graphic_eq').classes('text-xs font-semibold px-2 py-0.5')
+                    tab_edr   = ui.tab('RESPIRATION (EDR) & SQI', icon='air').classes('text-xs font-semibold px-2 py-0.5')
 
-                    # Middle Card: Stats
-                    _ui['stats'] = ui.card().classes(
-                        'w-full bg-[#121826] border border-[#1E293B] p-3 rounded-lg'
-                    )
+                with ui.tab_panels(tabs, value=tab_waves).classes('w-full bg-transparent p-0 m-0').style('height: calc(100% - 36px); overflow: hidden;'):
+                    with ui.tab_panel(tab_waves).classes('p-1 h-full overflow-hidden'):
+                        _ui['tab_wave'] = ui.column().classes('w-full h-full overflow-hidden')
+                    with ui.tab_panel(tab_hrv).classes('p-1 h-full overflow-hidden'):
+                        _ui['tab_hrv'] = ui.column().classes('w-full h-full overflow-hidden')
+                    with ui.tab_panel(tab_edr).classes('p-1 h-full overflow-hidden'):
+                        _ui['tab_edr'] = ui.column().classes('w-full h-full overflow-hidden')
 
-                    # Bottom Card: 25 Arrhythmias
-                    _ui['arr'] = ui.card().classes(
-                        'w-full flex-grow bg-[#121826] border border-[#1E293B] p-3 rounded-lg overflow-y-auto'
-                    )
+        # RIGHT COLUMN: Clinical Panels & Arrhythmias (Width 330px)
+        with ui.column().classes('w-[330px] min-w-[320px] h-full gap-2 overflow-hidden shrink-0'):
 
-        # -----------------------------------------------------------------
-        # WORKSPACE 2: RESEARCH SUITE (Phase 11 Full-Height Scientific Tabs)
-        # -----------------------------------------------------------------
-        with ui.tab_panel('research').classes('w-full h-full p-2.5 m-0 overflow-hidden'):
-            with ui.tabs().classes('text-cyan-400 bg-slate-900/60 rounded-lg border border-slate-800 px-2 py-0.5') as r_tabs:
-                tab_waves = ui.tab('Wave Delineation (P-Q-R-S-T)', icon='show_chart')
-                tab_hrv   = ui.tab('HRV Analysis (LF/HF)', icon='graphic_eq')
-                tab_edr   = ui.tab('Respiration (EDR) & SQI', icon='air')
+            # Top Cards: Heart Rate & Severity (95px fixed height)
+            with ui.row().classes('w-full gap-2 shrink-0').style('height: 95px; min-height: 95px; max-height: 95px;'):
+                with ui.card().classes(
+                    'w-1/2 h-full bg-[#1E293B] border-l-4 border-cyan-400 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
+                ):
+                    ui.label('HEART RATE').classes('text-slate-400 text-[10px] tracking-wider font-bold')
+                    _ui['bpm'] = ui.label('--').classes('text-3xl font-black text-white self-center font-mono')
+                    ui.label('BPM (RAT)').classes('text-slate-500 text-[9px] self-end font-mono')
 
-            with ui.tab_panels(r_tabs, value=tab_waves).classes('w-full h-[calc(100%-48px)] bg-transparent p-0 m-0'):
-                with ui.tab_panel(tab_waves).classes('p-1 h-full'):
-                    _ui['tab_wave'] = ui.column().classes('w-full h-full')
-                with ui.tab_panel(tab_hrv).classes('p-1 h-full'):
-                    _ui['tab_hrv'] = ui.column().classes('w-full h-full')
-                with ui.tab_panel(tab_edr).classes('p-1 h-full'):
-                    _ui['tab_edr'] = ui.column().classes('w-full h-full')
+                with ui.card().classes(
+                    'w-1/2 h-full bg-[#1E293B] border-l-4 border-yellow-500 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
+                ):
+                    ui.label('SEVERITY').classes('text-slate-400 text-[10px] tracking-wider font-bold')
+                    _ui['severity'] = ui.label('--').classes('text-base font-bold text-white self-center text-center')
+                    _ui['sqi_badge'] = ui.label('--').classes('text-[9px] text-cyan-400 self-end font-mono')
 
-        # -----------------------------------------------------------------
-        # WORKSPACE 3: CUSTOM ARRHYTHMIA STUDIO (DSI Ponemah & Lambeth II)
-        # -----------------------------------------------------------------
-        with ui.tab_panel('studio').classes('w-full h-full p-1 m-0 overflow-hidden'):
-            build_arrhythmia_studio_workspace(custom_manager, S)
+            # Middle Card: Stats
+            _ui['stats'] = ui.card().classes(
+                'w-full bg-[#1E293B] border border-[#334155] p-3 rounded-lg shrink-0'
+            ).style('height: 165px; min-height: 160px; max-height: 175px;')
 
-        # -----------------------------------------------------------------
-        # WORKSPACE 4: SCIENTIFIC DOSSIER (50+ Peer-Reviewed Papers with Links)
-        # -----------------------------------------------------------------
-        with ui.tab_panel('dossier').classes('w-full h-full p-1 m-0 overflow-hidden'):
-            build_scientific_dossier_workspace()
+            # Bottom Card: 25 Arrhythmias
+            _ui['arr'] = ui.card().classes(
+                'w-full flex-grow bg-[#1E293B] border border-[#334155] p-3 rounded-lg overflow-y-auto'
+            )
 
-    # -- FOOTER STATUS BAR (34px) ----------------------------------------
+    # -- FOOTER STATUS BAR (34px Fixed) ----------------------------------
     with ui.footer().classes(
-        'bg-[#0E1422] border-t border-[#1E293B] text-gray-400 text-[11px] px-4 py-0 flex justify-between items-center h-[34px] z-50'
+        'bg-[#0F172A] border-t border-[#334155] text-slate-300 text-[11px] px-4 py-0 flex justify-between items-center h-[34px] z-50'
     ):
-        _ui['status'] = ui.label('Initializing Dr. Saber Suite…').classes('text-xs font-mono')
+        _ui['status'] = ui.label('Initializing Dr. Saber Suite…').classes('text-xs font-mono text-slate-300')
 
         # Official Swarm Motto (Requested by Commander Behrang)
         ui.label('«به احترام هر مغز فعالی، چه ماهیچه‌ای چه دیجیتالی»').classes(
             'font-vazir text-cyan-300 font-bold text-xs tracking-wide'
         )
 
-        with ui.row().classes('items-center gap-2'):
-            ui.button('SCIENTIFIC REFERENCES (50+ PAPERS)', on_click=lambda: _switch_workspace('dossier')).props(
+        with ui.row().classes('items-center gap-2 no-wrap'):
+            ui.button('SCIENTIFIC REFERENCES (50+ PAPERS)', on_click=ref_dialog.open).props(
                 'flat dense size=xs color=cyan icon=menu_book no-caps'
             ).classes('text-[10px] font-bold')
-            ui.separator().props('vertical').classes('h-4 bg-gray-700')
-            ui.label('Dr. Saber Rat ECG • Ph7-12 Lambeth II').classes('text-[10px] text-gray-500 font-mono')
+            ui.separator().props('vertical').classes('h-4 bg-slate-700')
+            ui.label('Dr. Saber Rat ECG • Ph7-12 Lambeth II').classes('text-[10px] text-slate-400 font-mono')
             ui.icon('verified', color='cyan', size='xs')
 
     # Auto-load default sample
@@ -1182,18 +1236,24 @@ if __name__ in {"__main__", "__mp_main__"}:
     from multiprocessing import freeze_support
     freeze_support()
 
+    # Check for CLI flags like --web for testing/inspection
+    is_native = True
+    if "--web" in sys.argv:
+        is_native = False
+
+    port = 8085 if not is_native else 8080
     from nicegui.native.native_mode import find_open_port
     try:
-        app_port = find_open_port(8080, 8100)
+        port = find_open_port(port, port + 50)
     except Exception:
-        app_port = 8080
+        pass
 
     ui.run(
         title='Dr. Saber Rat ECG Workstation',
         dark=True,
-        native=True,
+        native=is_native,
         window_size=(1400, 880),
         reload=False,
-        port=app_port,
+        port=port,
         favicon='saber_icon.png',
     )

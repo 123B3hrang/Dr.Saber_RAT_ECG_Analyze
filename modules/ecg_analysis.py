@@ -34,14 +34,15 @@ class ECGAnalyzer:
     Advanced ECG signal analyzer
     """
     
-    def __init__(self, fs: float):
+    def __init__(self, fs: float = 1000.0, sample_rate: Optional[float] = None):
         """
         Initialize analyzer
         
         Args:
             fs: Sampling frequency in Hz
+            sample_rate: Alias for fs
         """
-        self.fs = fs
+        self.fs = float(sample_rate if sample_rate is not None else fs)
     
     def detect_r_peaks(self, filtered_signal: np.ndarray) -> np.ndarray:
         """
