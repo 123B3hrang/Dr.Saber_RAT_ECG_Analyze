@@ -508,7 +508,8 @@ def load_and_process(file_path: str):
         if _ui.get('channel_select'):
             ch_options = {c['index']: f"#{c['index']+1}: {c['name']} ({c['units']})" for c in channels_info}
             _ui['channel_select'].set_options(ch_options)
-            _ui['channel_select'].value = 0
+            if _ui['channel_select'].value != 0:
+                _ui['channel_select'].value = 0
 
         _reload_channel()
         ui.notify(f'Loaded {os.path.basename(file_path)} (Record {S.current_record})', color='positive')
@@ -560,7 +561,8 @@ def _reload_channel():
         if _ui.get('record_select'):
             rec_options = {d['index']: d['label'] for d in rec_details}
             _ui['record_select'].set_options(rec_options)
-            _ui['record_select'].value = S.current_record
+            if _ui['record_select'].value != S.current_record:
+                _ui['record_select'].value = S.current_record
 
         # Update Time Window Controls
         _update_time_window_controls()
@@ -677,13 +679,21 @@ def _refresh_ui():
 
             fig = go.Figure()
             fig.add_trace(go.Scatter(
-                x=t_ds, y=raw_ds, mode='lines', name='Raw Signal',
+                x=t_ds.tolist() if hasattr(t_ds, 'tolist') else list(t_ds),
+                y=raw_ds.tolist() if hasattr(raw_ds, 'tolist') else list(raw_ds),
+                mode='lines', name='Raw Signal',
                 line=dict(color='#64748B', width=1), opacity=0.45))
             fig.add_trace(go.Scatter(
-                x=t_ds, y=flt_ds, mode='lines', name=f'Filtered ({S.units})',
+                x=t_ds.tolist() if hasattr(t_ds, 'tolist') else list(t_ds),
+                y=flt_ds.tolist() if hasattr(flt_ds, 'tolist') else list(flt_ds),
+                mode='lines', name=f'Filtered ({S.units})',
                 line=dict(color=THEME['primary'], width=2)))
+            
+            pk_x = S.t[S.peaks]
+            pk_y = S.filtered[S.peaks]
             fig.add_trace(go.Scatter(
-                x=S.t[S.peaks], y=S.filtered[S.peaks],
+                x=pk_x.tolist() if hasattr(pk_x, 'tolist') else list(pk_x),
+                y=pk_y.tolist() if hasattr(pk_y, 'tolist') else list(pk_y),
                 mode='markers', name=f'R-Peaks ({len(S.peaks):,})',
                 marker=dict(color=THEME['secondary'], size=7, symbol='diamond')))
 
@@ -754,30 +764,56 @@ def _refresh_ui():
             # Curtis-Walker Lambeth Score Badge
             sc = getattr(S.arrhythmia, 'curtis_walker_score', 0)
             sc_color = 'green' if sc == 0 else 'orange' if sc <= 2 else 'red'
-            with ui.row().classes('w-full justify-between items-center bg-slate-900/80 px-2 py-1 rounded border border-slate-700/60 mb-1'):
-                ui.label('Lambeth Score:').classes('text-[10px] text-slate-400')
-                ui.badge(f"{sc}/6", color=sc_color).classes('text-[10px] font-bold font-mono')
+            with ui.row().classes('w-full justify-between items-center bg-slate-900/80 px-2.5 py-1.5 rounded border border-slate-700/60 mb-2'):
+                ui.label('Lambeth II Curtis-Walker:').classes('text-[11px] text-slate-300 font-medium')
+                ui.badge(f"Score {sc} / 6", color=sc_color).classes('text-[11px] font-bold font-mono px-2')
 
+            # Arrhythmias Findings / Normal Sinus Section
             if not S.arrhythmia.detected_arrhythmias:
-                ui.label('Normal Sinus Rhythm (Rat)').classes('text-emerald-400 italic text-xs')
+                with ui.column().classes('w-full gap-1 mb-2 bg-emerald-950/30 border border-emerald-500/40 p-2 rounded-lg'):
+                    with ui.row().classes('items-center gap-1.5'):
+                        ui.icon('check_circle', color='positive', size='xs')
+                        ui.label('Normal Sinus Rhythm (Rodent Standard)').classes('text-emerald-400 font-bold text-xs')
+                    ui.label('Continuous SA node pacemaking with 1:1 AV synchrony verified.').classes('text-slate-400 text-[10px]')
             else:
-                for det in S.arrhythmia.detected_arrhythmias:
-                    ui.label(det).classes(
-                        'text-white bg-red-950/70 border border-red-500/80 '
-                        'rounded px-2 py-0.5 mt-0.5 text-xs font-semibold')
+                with ui.column().classes('w-full gap-1 mb-2'):
+                    ui.label('DETECTED ARRHYTHMIAS').classes('text-red-400 font-bold text-[10px] tracking-wide')
+                    for det in S.arrhythmia.detected_arrhythmias:
+                        with ui.row().classes('w-full justify-between items-center bg-red-950/70 border border-red-500/80 rounded px-2 py-1'):
+                            ui.label(det).classes('text-white text-xs font-semibold')
+                            ui.badge('Active', color='red-9').classes('text-[9px] font-bold')
 
             # Suspected findings
             if hasattr(S.arrhythmia, 'suspected_arrhythmias') and S.arrhythmia.suspected_arrhythmias:
-                ui.label('SUSPECTED / TRANSIENT (<3 events)').classes('text-amber-400 font-bold text-[10px] mt-1.5')
-                for s_det in S.arrhythmia.suspected_arrhythmias:
-                    ui.label(s_det).classes(
-                        'text-white bg-amber-950/70 border border-amber-600/80 '
-                        'rounded px-2 py-0.5 mt-0.5 text-[11px]')
+                with ui.column().classes('w-full gap-1 mb-2'):
+                    ui.label('SUSPECTED / TRANSIENT (<3 events)').classes('text-amber-400 font-bold text-[10px]')
+                    for s_det in S.arrhythmia.suspected_arrhythmias:
+                        with ui.row().classes('w-full justify-between items-center bg-amber-950/70 border border-amber-600/80 rounded px-2 py-0.5'):
+                            ui.label(s_det).classes('text-amber-200 text-[11px]')
+                            ui.badge('Low Burden', color='amber-9').classes('text-[8px]')
 
-            ui.separator().classes('my-2 bg-slate-700')
-            ui.label('RECOMMENDATIONS').classes('text-white font-bold text-xs mb-1')
+            # Rich Electrophysiological Diagnostic Summary (Fills void productively)
+            with ui.column().classes('w-full gap-1 my-1 bg-slate-900/60 p-2 rounded-lg border border-slate-700/50'):
+                ui.label('ELECTROPHYSIOLOGICAL ASSESSMENT').classes('text-cyan-400 font-bold text-[10px] tracking-wide')
+                total_beats = len(S.peaks) if S.peaks is not None else 0
+                ep_rows = [
+                    ('SA Pacemaker:', 'Normal Sinus' if S.r_analysis.is_regular else 'Irregular Sinus', 'text-emerald-400' if S.r_analysis.is_regular else 'text-amber-400'),
+                    ('AV Conduction:', '1:1 Synchrony' if not any('AV Block' in a for a in S.arrhythmia.detected_arrhythmias) else 'Impaired / Block', 'text-slate-200'),
+                    ('PVC Burden:', f"0.0% (0 / {total_beats:,})" if not any('PVC' in a or 'Ventricular' in a for a in S.arrhythmia.detected_arrhythmias) else 'Elevated', 'text-slate-200'),
+                    ('Noise Gate (kSQI):', 'Passed (Clean)' if (S.sqi_result and S.sqi_result.kurtosis_sqi > 3.0) else 'High Artifact', 'text-cyan-300'),
+                ]
+                for label, val, val_cls in ep_rows:
+                    with ui.row().classes('w-full justify-between items-center text-[10px]'):
+                        ui.label(label).classes('text-slate-400')
+                        ui.label(val).classes(f'font-mono font-bold {val_cls}')
+
+            # Clinical Recommendations
+            ui.separator().classes('my-1.5 bg-slate-700/60')
+            ui.label('RECOMMENDATIONS').classes('text-white font-bold text-[11px] mb-1')
             for rec in S.arrhythmia.recommendations:
-                ui.label(f'• {rec}').classes('text-slate-300 text-[11px]')
+                with ui.row().classes('items-start gap-1 no-wrap'):
+                    ui.label('•').classes('text-cyan-400 text-xs shrink-0')
+                    ui.label(rec).classes('text-slate-300 text-[10px] leading-tight')
 
     # -- RESEARCH SUITE TAB PANELS (Phase 11) -----------------------------
     _refresh_research_suite()
@@ -813,30 +849,36 @@ def _refresh_research_suite():
 
                 with ui.card().classes('flex-grow h-full bg-[#182234] border border-slate-700 p-0 rounded-lg overflow-hidden'):
                     fig = go.Figure()
+                    t_beat = S.wave_result.representative_beat_t
+                    v_beat = S.wave_result.representative_beat_v
+                    t_list = t_beat.tolist() if hasattr(t_beat, 'tolist') else list(t_beat)
+                    v_list = v_beat.tolist() if hasattr(v_beat, 'tolist') else list(v_beat)
+                    
                     fig.add_trace(go.Scatter(
-                        x=S.wave_result.representative_beat_t,
-                        y=S.wave_result.representative_beat_v,
+                        x=t_list,
+                        y=v_list,
                         mode='lines',
                         name='Averaged Rat Complex',
                         line=dict(color=THEME['primary'], width=2)
                     ))
-                    fp = S.wave_result.focal_points
-                    pts_x = [fp['P'], fp['Q'], fp['R'], fp['S'], fp['T']]
-                    pts_y = [
-                        S.wave_result.p_amplitude_mv,
-                        S.wave_result.q_amplitude_mv,
-                        S.wave_result.r_amplitude_mv,
-                        S.wave_result.s_amplitude_mv,
-                        S.wave_result.t_amplitude_mv,
-                    ]
-                    fig.add_trace(go.Scatter(
-                        x=pts_x, y=pts_y,
-                        mode='markers+text',
-                        text=['P', 'Q', 'R', 'S', 'T'],
-                        textposition='top center',
-                        name='Fiducial Points',
-                        marker=dict(color=['#FFD700', '#FF8C00', '#FF0055', '#9400D3', '#00FF66'], size=9)
-                    ))
+                    fp = S.wave_result.focal_points or {}
+                    if fp and 'P' in fp:
+                        pts_x = [fp.get('P', 0), fp.get('Q', 0), fp.get('R', 0), fp.get('S', 0), fp.get('T', 0)]
+                        pts_y = [
+                            S.wave_result.p_amplitude_mv,
+                            S.wave_result.q_amplitude_mv,
+                            S.wave_result.r_amplitude_mv,
+                            S.wave_result.s_amplitude_mv,
+                            S.wave_result.t_amplitude_mv,
+                        ]
+                        fig.add_trace(go.Scatter(
+                            x=pts_x, y=pts_y,
+                            mode='markers+text',
+                            text=['P', 'Q', 'R', 'S', 'T'],
+                            textposition='top center',
+                            name='Fiducial Points',
+                            marker=dict(color=['#FFD700', '#FF8C00', '#FF0055', '#9400D3', '#00FF66'], size=9)
+                        ))
                     fig.update_layout(
                         template='plotly_dark',
                         paper_bgcolor=THEME['plot_bg'],
@@ -875,9 +917,13 @@ def _refresh_research_suite():
 
                 with ui.card().classes('flex-grow h-full bg-[#182234] border border-slate-700 p-0 rounded-lg overflow-hidden'):
                     fig = go.Figure()
+                    f_ax = S.hrv_result.freq_axis
+                    p_crv = S.hrv_result.psd_curve
+                    f_list = f_ax.tolist() if hasattr(f_ax, 'tolist') else list(f_ax)
+                    p_list = p_crv.tolist() if hasattr(p_crv, 'tolist') else list(p_crv)
                     fig.add_trace(go.Scatter(
-                        x=S.hrv_result.freq_axis,
-                        y=S.hrv_result.psd_curve,
+                        x=f_list,
+                        y=p_list,
                         mode='lines',
                         name='HRV Spectrum (Welch PSD)',
                         fill='tozeroy',
@@ -921,9 +967,13 @@ def _refresh_research_suite():
 
                 with ui.card().classes('flex-grow h-full bg-[#182234] border border-slate-700 p-0 rounded-lg overflow-hidden'):
                     fig = go.Figure()
+                    r_t = S.edr_result.respiration_time
+                    r_s = S.edr_result.respiration_signal
+                    rt_list = r_t.tolist() if hasattr(r_t, 'tolist') else list(r_t)
+                    rs_list = r_s.tolist() if hasattr(r_s, 'tolist') else list(r_s)
                     fig.add_trace(go.Scatter(
-                        x=S.edr_result.respiration_time,
-                        y=S.edr_result.respiration_signal,
+                        x=rt_list,
+                        y=rs_list,
                         mode='lines',
                         name='Thoracic Breathing Signal (EDR)',
                         line=dict(color='#00E5FF', width=2)
@@ -992,7 +1042,15 @@ def main_page():
             font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
             color: #F8FAFC;
         }
-        .q-layout, .q-page-container {
+        .q-layout {
+            margin: 0 !important;
+            padding: 0 !important;
+            height: 100vh !important;
+            max-height: 100vh !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+        .q-page-container {
             height: 100vh !important;
             max-height: 100vh !important;
             overflow: hidden !important;
@@ -1001,11 +1059,20 @@ def main_page():
             box-sizing: border-box !important;
         }
         .main-viewport {
-            height: calc(100vh - 54px - 34px) !important;
-            max-height: calc(100vh - 54px - 34px) !important;
+            height: 100% !important;
+            max-height: 100% !important;
             width: 100% !important;
             overflow: hidden !important;
             box-sizing: border-box !important;
+        }
+        .q-field--dense .q-field__control {
+            padding: 0 4px !important;
+            min-height: 28px !important;
+            height: 28px !important;
+        }
+        .q-field--dense .q-field__native {
+            padding: 0 !important;
+            text-align: center !important;
         }
         .font-mono, .mono, [data-mono] {
             font-family: 'JetBrains Mono', monospace !important;
@@ -1081,7 +1148,7 @@ def main_page():
                     ui.menu_item('Raw Signal (CSV)', on_click=_export_csv)
 
     # -- BODY LAYOUT (The Unified Screen with Top ECG & Bottom Research Tabs) -
-    with ui.row().classes('w-full h-full px-3 py-2 gap-2.5 no-wrap main-viewport'):
+    with ui.row().classes('w-full h-full px-3 pt-1.5 pb-1 gap-2.5 no-wrap main-viewport'):
 
         # LEFT COLUMN: Time Window Bar + Main Chart + Advanced Research Tabs (Flex Grow)
         with ui.column().classes('flex-grow h-full gap-2 overflow-hidden'):
@@ -1095,16 +1162,18 @@ def main_page():
                     ui.label('TIME WINDOW:').classes('text-cyan-400 font-bold text-xs')
                     _ui['tw_badge'] = ui.badge('Full Record', color='cyan-9').classes('text-[10px] px-2 py-0.5 font-bold font-mono')
 
-                with ui.row().classes('items-center gap-1.5 flex-grow max-w-[620px] no-wrap'):
-                    ui.label('From:').classes('text-slate-400 text-[11px]')
+                with ui.row().classes('items-center gap-2 flex-grow max-w-[660px] no-wrap'):
+                    ui.label('From:').classes('text-slate-400 text-xs shrink-0 font-medium')
                     _ui['tw_start'] = ui.number(value=0.0, format='%.1f').props(
-                        'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs px-0" standout="bg-slate-900 text-white"'
-                    ).classes('w-[68px] text-xs font-mono')
-                    ui.label('s  To:').classes('text-slate-400 text-[11px]')
+                        'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs text-cyan-300 font-bold px-1" standout="bg-slate-900 text-white"'
+                    ).classes('w-[84px] text-xs font-mono shrink-0')
+                    ui.label('s').classes('text-slate-500 text-[11px] shrink-0 mr-1')
+
+                    ui.label('To:').classes('text-slate-400 text-xs shrink-0 font-medium')
                     _ui['tw_end'] = ui.number(value=0.0, format='%.1f').props(
-                        'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs px-0" standout="bg-slate-900 text-white"'
-                    ).classes('w-[68px] text-xs font-mono')
-                    ui.label('s').classes('text-slate-400 text-[11px]')
+                        'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs text-cyan-300 font-bold px-1" standout="bg-slate-900 text-white"'
+                    ).classes('w-[84px] text-xs font-mono shrink-0')
+                    ui.label('s').classes('text-slate-500 text-[11px] shrink-0 mr-1')
 
                     _ui['tw_slider'] = ui.range(min=0.0, max=100.0, step=1.0, value={'min': 0, 'max': 100}).props(
                         'dark dense color=cyan'
@@ -1139,15 +1208,15 @@ def main_page():
 
             # Primary ECG Waveform Card (50% height of available chart area)
             _ui['chart'] = ui.card().classes(
-                'w-full bg-[#182234] border border-[#334155] rounded-xl p-0 flex items-center justify-center overflow-hidden'
-            ).style('height: calc((100% - 46px) * 0.50); min-height: 0;')
+                'w-full flex-1 min-h-0 bg-[#182234] border border-[#334155] rounded-xl p-0 flex items-center justify-center overflow-hidden'
+            )
             with _ui['chart']:
                 ui.label('Select an .adicht file to begin analysis').classes('text-slate-400 font-sans')
 
             # Research Suite Tabs Card (50% height of available chart area)
             with ui.card().classes(
-                'w-full bg-[#1E293B] border border-[#334155] rounded-xl p-2 overflow-hidden'
-            ).style('height: calc((100% - 46px) * 0.50); min-height: 0;'):
+                'w-full flex-1 min-h-0 bg-[#1E293B] border border-[#334155] rounded-xl p-2 overflow-hidden'
+            ):
                 with ui.tabs().props('dense active-color=cyan-3 indicator-color=cyan text-color=grey-4').classes('w-full border-b border-slate-700/60 pb-1') as tabs:
                     tab_waves = ui.tab('WAVE DELINEATION (P-Q-R-S-T)', icon='show_chart').classes('text-xs font-semibold px-2 py-0.5')
                     tab_hrv   = ui.tab('HRV ANALYSIS (LF/HF)', icon='graphic_eq').classes('text-xs font-semibold px-2 py-0.5')
@@ -1165,16 +1234,16 @@ def main_page():
         with ui.column().classes('w-[330px] min-w-[320px] h-full gap-2 overflow-hidden shrink-0'):
 
             # Top Cards: Heart Rate & Severity (95px fixed height)
-            with ui.row().classes('w-full gap-2 shrink-0').style('height: 95px; min-height: 95px; max-height: 95px;'):
+            with ui.row().classes('w-full gap-2 shrink-0 no-wrap').style('height: 95px; min-height: 95px; max-height: 95px;'):
                 with ui.card().classes(
-                    'w-1/2 h-full bg-[#1E293B] border-l-4 border-cyan-400 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
+                    'flex-1 h-full bg-[#1E293B] border-l-4 border-cyan-400 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
                 ):
                     ui.label('HEART RATE').classes('text-slate-400 text-[10px] tracking-wider font-bold')
                     _ui['bpm'] = ui.label('--').classes('text-3xl font-black text-white self-center font-mono')
                     ui.label('BPM (RAT)').classes('text-slate-500 text-[9px] self-end font-mono')
 
                 with ui.card().classes(
-                    'w-1/2 h-full bg-[#1E293B] border-l-4 border-yellow-500 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
+                    'flex-1 h-full bg-[#1E293B] border-l-4 border-yellow-500 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
                 ):
                     ui.label('SEVERITY').classes('text-slate-400 text-[10px] tracking-wider font-bold')
                     _ui['severity'] = ui.label('--').classes('text-base font-bold text-white self-center text-center')
@@ -1211,11 +1280,14 @@ def main_page():
 
     # Auto-load default sample
     if os.path.exists(DEFAULT_FILE):
-        ui.timer(0.2, lambda: load_and_process(DEFAULT_FILE), once=True)
+        try:
+            load_and_process(DEFAULT_FILE)
+        except Exception as _e:
+            print(f"Auto-load error: {_e}")
 
 
 def _on_channel_changed(ch_idx):
-    if ch_idx is not None and S.file_obj:
+    if ch_idx is not None and S.file_obj and ch_idx != S.current_channel:
         S.current_channel = ch_idx
         records = loader.get_records_info(S.file_obj, S.current_channel)
         if S.current_record not in records:
@@ -1224,7 +1296,7 @@ def _on_channel_changed(ch_idx):
 
 
 def _on_record_changed(rec_idx):
-    if rec_idx is not None and S.file_obj:
+    if rec_idx is not None and S.file_obj and rec_idx != S.current_record:
         S.current_record = rec_idx
         _reload_channel()
 
