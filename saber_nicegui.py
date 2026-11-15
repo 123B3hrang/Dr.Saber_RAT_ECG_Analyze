@@ -718,30 +718,30 @@ def _refresh_ui():
     if stats:
         stats.clear()
         with stats:
-            ui.label('R-PEAK METRICS').classes('text-cyan-400 font-bold text-xs mb-2 tracking-wide')
-            with ui.grid(columns=2).classes('w-full gap-2 text-xs'):
+            ui.label('R-PEAK METRICS').classes('text-cyan-400 font-bold text-xs mb-1.5 tracking-wide')
+            with ui.grid(columns=2).classes('w-full gap-x-2 gap-y-1.5 text-xs'):
                 with ui.column().classes('gap-0'):
-                    ui.label('Mean RR:').classes('text-slate-400 text-xs')
-                    ui.label(f"{S.r_analysis.rr_mean * 1000:.1f} ms").classes('font-bold text-sm text-white font-mono')
+                    ui.label('Mean RR:').classes('text-slate-400 text-[10px] leading-tight font-medium')
+                    ui.label(f"{S.r_analysis.rr_mean * 1000:.1f} ms").classes('font-bold text-xs text-white font-mono')
                 with ui.column().classes('gap-0'):
-                    ui.label('RR Std:').classes('text-slate-400 text-xs')
-                    ui.label(f"{S.r_analysis.rr_std * 1000:.1f} ms").classes('font-bold text-sm text-white font-mono')
+                    ui.label('RR Std:').classes('text-slate-400 text-[10px] leading-tight font-medium')
+                    ui.label(f"{S.r_analysis.rr_std * 1000:.1f} ms").classes('font-bold text-xs text-white font-mono')
                 with ui.column().classes('gap-0'):
-                    ui.label('Variability:').classes('text-slate-400 text-xs')
-                    ui.label(f"{S.r_analysis.rr_cv:.1f}%").classes('font-bold text-sm text-cyan-400 font-mono')
+                    ui.label('Variability:').classes('text-slate-400 text-[10px] leading-tight font-medium')
+                    ui.label(f"{S.r_analysis.rr_cv:.1f}%").classes('font-bold text-xs text-cyan-400 font-mono')
                 with ui.column().classes('gap-0'):
-                    ui.label('Rhythm:').classes('text-slate-400 text-xs')
+                    ui.label('Rhythm:').classes('text-slate-400 text-[10px] leading-tight font-medium')
                     reg = S.r_analysis.is_regular
-                    ui.label('Regular' if reg else 'Irregular').classes('font-bold text-sm').style(
+                    ui.label('Regular' if reg else 'Irregular').classes('font-bold text-xs').style(
                         f"color:{THEME['accent'] if reg else THEME['warning']}"
                     )
                 with ui.column().classes('gap-0'):
-                    ui.label('Signal Quality:').classes('text-slate-400 text-xs')
-                    ui.label(S.sqi_result.quality_grade).classes('font-bold text-sm text-cyan-400')
+                    ui.label('Signal Quality:').classes('text-slate-400 text-[10px] leading-tight font-medium')
+                    ui.label(S.sqi_result.quality_grade).classes('font-bold text-xs text-cyan-400')
                 with ui.column().classes('gap-0'):
-                    ui.label('Lambeth Score:').classes('text-slate-400 text-xs')
+                    ui.label('Lambeth Score:').classes('text-slate-400 text-[10px] leading-tight font-medium')
                     sc = getattr(S.arrhythmia, 'curtis_walker_score', 0)
-                    ui.label(f"{sc} / 6").classes('font-bold text-sm text-amber-400 font-mono')
+                    ui.label(f"{sc} / 6").classes('font-bold text-xs text-amber-400 font-mono')
 
     # -- ARRHYTHMIAS PANEL -----------------------------------------------
     arr = _ui.get('arr')
@@ -1081,6 +1081,36 @@ def main_page():
         .font-vazir {
             font-family: 'Vazirmatn', 'Segoe UI', Tahoma, Arial, sans-serif !important;
         }
+        /* Quasar Splitters: Interactive Draggable Dividers */
+        .q-splitter {
+            height: 100% !important;
+            width: 100% !important;
+        }
+        .q-splitter__separator {
+            background: #334155 !important;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
+            z-index: 10;
+        }
+        .q-splitter__separator:hover, .q-splitter--active .q-splitter__separator {
+            background: #00E5FF !important;
+            box-shadow: 0 0 10px rgba(0, 229, 255, 0.7) !important;
+        }
+        .q-splitter--vertical > .q-splitter__separator {
+            width: 6px !important;
+            cursor: col-resize !important;
+            border-radius: 3px;
+            margin: 0 2px;
+        }
+        .q-splitter--horizontal > .q-splitter__separator {
+            height: 6px !important;
+            cursor: row-resize !important;
+            border-radius: 3px;
+            margin: 2px 0;
+        }
+        .q-splitter__panel {
+            overflow: hidden !important;
+            height: 100% !important;
+        }
         ::-webkit-scrollbar { width:6px; height:6px }
         ::-webkit-scrollbar-track { background:#0F172A }
         ::-webkit-scrollbar-thumb { background:#334155; border-radius:3px }
@@ -1147,117 +1177,128 @@ def main_page():
                     ui.menu_item('Excel Report (5 Sheets)', on_click=_export_excel)
                     ui.menu_item('Raw Signal (CSV)', on_click=_export_csv)
 
-    # -- BODY LAYOUT (The Unified Screen with Top ECG & Bottom Research Tabs) -
-    with ui.row().classes('w-full h-full px-3 pt-1.5 pb-1 gap-2.5 no-wrap main-viewport'):
+    # -- BODY LAYOUT (Resizable Workstation with Draggable Dividers) ---------
+    with ui.row().classes('w-full h-full px-3 pt-1.5 pb-1 no-wrap main-viewport'):
+        with ui.splitter(value=76, limits=(50, 85)).classes('w-full h-full no-wrap') as main_splitter:
 
-        # LEFT COLUMN: Time Window Bar + Main Chart + Advanced Research Tabs (Flex Grow)
-        with ui.column().classes('flex-grow h-full gap-2 overflow-hidden'):
-            
-            # --- TIME WINDOW CONTROLLER BAR (Dr. Saber Custom Range Feature) ---
-            with ui.row().classes(
-                'w-full bg-[#1E293B] border border-[#334155] rounded-lg px-3 py-1 items-center justify-between gap-2 text-xs shrink-0'
-            ).style('height: 38px; min-height: 38px; max-height: 38px;'):
-                with ui.row().classes('items-center gap-2 no-wrap shrink-0'):
-                    ui.icon('timer', color='cyan', size='xs')
-                    ui.label('TIME WINDOW:').classes('text-cyan-400 font-bold text-xs')
-                    _ui['tw_badge'] = ui.badge('Full Record', color='cyan-9').classes('text-[10px] px-2 py-0.5 font-bold font-mono')
+            # LEFT PANEL: Workstation (Time Window Bar + Top ECG + Bottom Research Tabs)
+            with main_splitter.before:
+                with ui.column().classes('w-full h-full pr-1.5 gap-2 overflow-hidden no-wrap'):
+                    
+                    # --- TIME WINDOW CONTROLLER BAR (Dr. Saber Custom Range Feature) ---
+                    with ui.row().classes(
+                        'w-full bg-[#1E293B] border border-[#334155] rounded-lg px-3 py-1 items-center justify-between gap-2 text-xs shrink-0'
+                    ).style('height: 38px; min-height: 38px; max-height: 38px;'):
+                        with ui.row().classes('items-center gap-2 no-wrap shrink-0'):
+                            ui.icon('timer', color='cyan', size='xs')
+                            ui.label('TIME WINDOW:').classes('text-cyan-400 font-bold text-xs')
+                            _ui['tw_badge'] = ui.badge('Full Record', color='cyan-9').classes('text-[10px] px-2 py-0.5 font-bold font-mono')
 
-                with ui.row().classes('items-center gap-2 flex-grow max-w-[660px] no-wrap'):
-                    ui.label('From:').classes('text-slate-400 text-xs shrink-0 font-medium')
-                    _ui['tw_start'] = ui.number(value=0.0, format='%.1f').props(
-                        'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs text-cyan-300 font-bold px-1" standout="bg-slate-900 text-white"'
-                    ).classes('w-[84px] text-xs font-mono shrink-0')
-                    ui.label('s').classes('text-slate-500 text-[11px] shrink-0 mr-1')
+                        with ui.row().classes('items-center gap-2 flex-grow max-w-[660px] no-wrap'):
+                            ui.label('From:').classes('text-slate-400 text-xs shrink-0 font-medium')
+                            _ui['tw_start'] = ui.number(value=0.0, format='%.1f').props(
+                                'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs text-cyan-300 font-bold px-1" standout="bg-slate-900 text-white"'
+                            ).classes('w-[84px] text-xs font-mono shrink-0')
+                            ui.label('s').classes('text-slate-500 text-[11px] shrink-0 mr-1')
 
-                    ui.label('To:').classes('text-slate-400 text-xs shrink-0 font-medium')
-                    _ui['tw_end'] = ui.number(value=0.0, format='%.1f').props(
-                        'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs text-cyan-300 font-bold px-1" standout="bg-slate-900 text-white"'
-                    ).classes('w-[84px] text-xs font-mono shrink-0')
-                    ui.label('s').classes('text-slate-500 text-[11px] shrink-0 mr-1')
+                            ui.label('To:').classes('text-slate-400 text-xs shrink-0 font-medium')
+                            _ui['tw_end'] = ui.number(value=0.0, format='%.1f').props(
+                                'dense dark outlined no-stepper hide-bottom-space input-class="text-center font-mono text-xs text-cyan-300 font-bold px-1" standout="bg-slate-900 text-white"'
+                            ).classes('w-[84px] text-xs font-mono shrink-0')
+                            ui.label('s').classes('text-slate-500 text-[11px] shrink-0 mr-1')
 
-                    _ui['tw_slider'] = ui.range(min=0.0, max=100.0, step=1.0, value={'min': 0, 'max': 100}).props(
-                        'dark dense color=cyan'
-                    ).classes('flex-grow')
+                            _ui['tw_slider'] = ui.range(min=0.0, max=100.0, step=1.0, value={'min': 0, 'max': 100}).props(
+                                'dark dense color=cyan'
+                            ).classes('flex-grow')
 
-                    def _on_slider_change(e):
-                        val = e.value
-                        if isinstance(val, dict):
-                            if _ui.get('tw_start'):
-                                _ui['tw_start'].value = round(val.get('min', 0.0), 1)
-                            if _ui.get('tw_end'):
-                                _ui['tw_end'].value = round(val.get('max', S.total_duration), 1)
+                            def _on_slider_change(e):
+                                val = e.value
+                                if isinstance(val, dict):
+                                    if _ui.get('tw_start'):
+                                        _ui['tw_start'].value = round(val.get('min', 0.0), 1)
+                                    if _ui.get('tw_end'):
+                                        _ui['tw_end'].value = round(val.get('max', S.total_duration), 1)
 
-                    _ui['tw_slider'].on_value_change(_on_slider_change)
+                            _ui['tw_slider'].on_value_change(_on_slider_change)
 
-                with ui.row().classes('items-center gap-1 no-wrap shrink-0'):
-                    ui.button('FULL', on_click=lambda: apply_time_window(0.0, S.total_duration)).props(
-                        'dense outline size=xs color=gray'
-                    ).classes('text-[9px]')
-                    ui.button('FIRST 2M', on_click=lambda: apply_time_window(0.0, min(120.0, S.total_duration))).props(
-                        'dense outline size=xs color=gray'
-                    ).classes('text-[9px]')
-                    ui.button('FIRST 5M', on_click=lambda: apply_time_window(0.0, min(300.0, S.total_duration))).props(
-                        'dense outline size=xs color=gray'
-                    ).classes('text-[9px]')
-                    ui.button('LAST 5M', on_click=lambda: apply_time_window(max(0.0, S.total_duration - 300.0), S.total_duration)).props(
-                        'dense outline size=xs color=gray'
-                    ).classes('text-[9px]')
-                    ui.button('ANALYZE', on_click=lambda: apply_time_window(_ui['tw_start'].value, _ui['tw_end'].value)).props(
-                        'dense size=xs color=cyan icon=play_arrow'
-                    ).classes('text-[10px] font-bold')
+                        with ui.row().classes('items-center gap-1 no-wrap shrink-0'):
+                            ui.button('FULL', on_click=lambda: apply_time_window(0.0, S.total_duration)).props(
+                                'dense outline size=xs color=gray'
+                            ).classes('text-[9px]')
+                            ui.button('FIRST 2M', on_click=lambda: apply_time_window(0.0, min(120.0, S.total_duration))).props(
+                                'dense outline size=xs color=gray'
+                            ).classes('text-[9px]')
+                            ui.button('FIRST 5M', on_click=lambda: apply_time_window(0.0, min(300.0, S.total_duration))).props(
+                                'dense outline size=xs color=gray'
+                            ).classes('text-[9px]')
+                            ui.button('LAST 5M', on_click=lambda: apply_time_window(max(0.0, S.total_duration - 300.0), S.total_duration)).props(
+                                'dense outline size=xs color=gray'
+                            ).classes('text-[9px]')
+                            ui.button('ANALYZE', on_click=lambda: apply_time_window(_ui['tw_start'].value, _ui['tw_end'].value)).props(
+                                'dense size=xs color=cyan icon=play_arrow'
+                            ).classes('text-[10px] font-bold')
 
-            # Primary ECG Waveform Card (50% height of available chart area)
-            _ui['chart'] = ui.card().classes(
-                'w-full flex-1 min-h-0 bg-[#182234] border border-[#334155] rounded-xl p-0 flex items-center justify-center overflow-hidden'
-            )
-            with _ui['chart']:
-                ui.label('Select an .adicht file to begin analysis').classes('text-slate-400 font-sans')
+                    # Left Splitter (Horizontal): Splits Top Waveform Plot & Bottom Research Suite Tabs
+                    with ui.splitter(horizontal=True, value=50, limits=(25, 75)).classes('w-full flex-grow overflow-hidden') as chart_splitter:
+                        with chart_splitter.before:
+                            # Primary ECG Waveform Card
+                            _ui['chart'] = ui.card().classes(
+                                'w-full h-full bg-[#182234] border border-[#334155] rounded-xl p-0 flex items-center justify-center overflow-hidden mb-1'
+                            )
+                            with _ui['chart']:
+                                ui.label('Select an .adicht file to begin analysis').classes('text-slate-400 font-sans')
 
-            # Research Suite Tabs Card (50% height of available chart area)
-            with ui.card().classes(
-                'w-full flex-1 min-h-0 bg-[#1E293B] border border-[#334155] rounded-xl p-2 overflow-hidden'
-            ):
-                with ui.tabs().props('dense active-color=cyan-3 indicator-color=cyan text-color=grey-4').classes('w-full border-b border-slate-700/60 pb-1') as tabs:
-                    tab_waves = ui.tab('WAVE DELINEATION (P-Q-R-S-T)', icon='show_chart').classes('text-xs font-semibold px-2 py-0.5')
-                    tab_hrv   = ui.tab('HRV ANALYSIS (LF/HF)', icon='graphic_eq').classes('text-xs font-semibold px-2 py-0.5')
-                    tab_edr   = ui.tab('RESPIRATION (EDR) & SQI', icon='air').classes('text-xs font-semibold px-2 py-0.5')
+                        with chart_splitter.after:
+                            # Research Suite Tabs Card
+                            with ui.card().classes(
+                                'w-full h-full bg-[#1E293B] border border-[#334155] rounded-xl p-2 overflow-hidden flex flex-col mt-1'
+                            ):
+                                with ui.tabs().props('dense active-color=cyan-3 indicator-color=cyan text-color=grey-4').classes('w-full border-b border-slate-700/60 pb-1') as tabs:
+                                    tab_waves = ui.tab('WAVE DELINEATION (P-Q-R-S-T)', icon='show_chart').classes('text-xs font-semibold px-2 py-0.5')
+                                    tab_hrv   = ui.tab('HRV ANALYSIS (LF/HF)', icon='graphic_eq').classes('text-xs font-semibold px-2 py-0.5')
+                                    tab_edr   = ui.tab('RESPIRATION (EDR) & SQI', icon='air').classes('text-xs font-semibold px-2 py-0.5')
 
-                with ui.tab_panels(tabs, value=tab_waves).classes('w-full bg-transparent p-0 m-0').style('height: calc(100% - 36px); overflow: hidden;'):
-                    with ui.tab_panel(tab_waves).classes('p-1 h-full overflow-hidden'):
-                        _ui['tab_wave'] = ui.column().classes('w-full h-full overflow-hidden')
-                    with ui.tab_panel(tab_hrv).classes('p-1 h-full overflow-hidden'):
-                        _ui['tab_hrv'] = ui.column().classes('w-full h-full overflow-hidden')
-                    with ui.tab_panel(tab_edr).classes('p-1 h-full overflow-hidden'):
-                        _ui['tab_edr'] = ui.column().classes('w-full h-full overflow-hidden')
+                                with ui.tab_panels(tabs, value=tab_waves).classes('w-full bg-transparent p-0 m-0 flex-grow').style('height: calc(100% - 36px); overflow: hidden;'):
+                                    with ui.tab_panel(tab_waves).classes('p-1 h-full overflow-hidden'):
+                                        _ui['tab_wave'] = ui.column().classes('w-full h-full overflow-hidden')
+                                    with ui.tab_panel(tab_hrv).classes('p-1 h-full overflow-hidden'):
+                                        _ui['tab_hrv'] = ui.column().classes('w-full h-full overflow-hidden')
+                                    with ui.tab_panel(tab_edr).classes('p-1 h-full overflow-hidden'):
+                                        _ui['tab_edr'] = ui.column().classes('w-full h-full overflow-hidden')
 
-        # RIGHT COLUMN: Clinical Panels & Arrhythmias (Width 330px)
-        with ui.column().classes('w-[330px] min-w-[320px] h-full gap-2 overflow-hidden shrink-0'):
+            # RIGHT PANEL: Clinical Telemetry & Diagnostics (Inside main_splitter.after)
+            with main_splitter.after:
+                with ui.column().classes('w-full h-full pl-1.5 gap-2 overflow-hidden no-wrap'):
 
-            # Top Cards: Heart Rate & Severity (95px fixed height)
-            with ui.row().classes('w-full gap-2 shrink-0 no-wrap').style('height: 95px; min-height: 95px; max-height: 95px;'):
-                with ui.card().classes(
-                    'flex-1 h-full bg-[#1E293B] border-l-4 border-cyan-400 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
-                ):
-                    ui.label('HEART RATE').classes('text-slate-400 text-[10px] tracking-wider font-bold')
-                    _ui['bpm'] = ui.label('--').classes('text-3xl font-black text-white self-center font-mono')
-                    ui.label('BPM (RAT)').classes('text-slate-500 text-[9px] self-end font-mono')
+                    # Top Cards: Heart Rate & Severity (95px fixed height)
+                    with ui.row().classes('w-full gap-2 shrink-0 no-wrap').style('height: 95px; min-height: 95px; max-height: 95px;'):
+                        with ui.card().classes(
+                            'flex-1 h-full bg-[#1E293B] border-l-4 border-cyan-400 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
+                        ):
+                            ui.label('HEART RATE').classes('text-slate-400 text-[10px] tracking-wider font-bold')
+                            _ui['bpm'] = ui.label('--').classes('text-3xl font-black text-white self-center font-mono')
+                            ui.label('BPM (RAT)').classes('text-slate-500 text-[9px] self-end font-mono')
 
-                with ui.card().classes(
-                    'flex-1 h-full bg-[#1E293B] border-l-4 border-yellow-500 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
-                ):
-                    ui.label('SEVERITY').classes('text-slate-400 text-[10px] tracking-wider font-bold')
-                    _ui['severity'] = ui.label('--').classes('text-base font-bold text-white self-center text-center')
-                    _ui['sqi_badge'] = ui.label('--').classes('text-[9px] text-cyan-400 self-end font-mono')
+                        with ui.card().classes(
+                            'flex-1 h-full bg-[#1E293B] border-l-4 border-yellow-500 p-2.5 flex flex-col justify-between rounded-lg border-t border-r border-b border-slate-700'
+                        ):
+                            ui.label('SEVERITY').classes('text-slate-400 text-[10px] tracking-wider font-bold')
+                            _ui['severity'] = ui.label('--').classes('text-base font-bold text-white self-center text-center')
+                            _ui['sqi_badge'] = ui.label('--').classes('text-[9px] text-cyan-400 self-end font-mono')
 
-            # Middle Card: Stats
-            _ui['stats'] = ui.card().classes(
-                'w-full bg-[#1E293B] border border-[#334155] p-3 rounded-lg shrink-0'
-            ).style('height: 165px; min-height: 160px; max-height: 175px;')
+                    # Right Splitter (Horizontal): Splits R-Peak Metrics & Arrhythmias Assessment
+                    with ui.splitter(horizontal=True, value=35, limits=(20, 60)).classes('w-full flex-grow overflow-hidden') as right_splitter:
+                        with right_splitter.before:
+                            # Middle Card: Stats (Resizable, scrollable if squished)
+                            _ui['stats'] = ui.card().classes(
+                                'w-full h-full bg-[#1E293B] border border-[#334155] p-2.5 rounded-lg overflow-y-auto mb-1'
+                            )
 
-            # Bottom Card: 25 Arrhythmias
-            _ui['arr'] = ui.card().classes(
-                'w-full flex-grow bg-[#1E293B] border border-[#334155] p-3 rounded-lg overflow-y-auto'
-            )
+                        with right_splitter.after:
+                            # Bottom Card: 25 Arrhythmias & Electrophysiological Assessment
+                            _ui['arr'] = ui.card().classes(
+                                'w-full h-full bg-[#1E293B] border border-[#334155] p-3 rounded-lg overflow-y-auto mt-1'
+                            )
 
     # -- FOOTER STATUS BAR (34px Fixed) ----------------------------------
     with ui.footer().classes(
@@ -1324,7 +1365,7 @@ if __name__ in {"__main__", "__mp_main__"}:
         title='Dr. Saber Rat ECG Workstation',
         dark=True,
         native=is_native,
-        window_size=(1400, 880),
+        window_size=(1600, 960),
         reload=False,
         port=port,
         favicon='saber_icon.png',
