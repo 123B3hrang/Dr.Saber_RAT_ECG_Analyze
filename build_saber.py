@@ -16,11 +16,6 @@ def build():
     print(f"Base Dir: {base_dir}")
     print(f"NiceGUI Dir: {nicegui_dir}")
 
-    # Build Arguments
-
-    # Data
-    scripts_dir = os.path.dirname(sys.executable) # Standard Scripts dir often not used by embedded python, but here we run as script.
-    
     # Check Sample dir
     sample_dir = os.path.join(base_dir, "Sample")
 
@@ -64,9 +59,36 @@ def build():
         "--hidden-import=webview.platforms.mshtml",
         "--hidden-import=pythonnet", # needed for pywebview on windows
         "--hidden-import=clr",       # needed for pythonnet
+        "--hidden-import=tkinter",
+        "--hidden-import=tkinter.filedialog",
         
-        # Excludes (optional to save space)
-        # "--exclude-module=tkinter",
+        # Application Modules
+        "--hidden-import=modules",
+        "--hidden-import=modules.storage_paths",
+        "--hidden-import=modules.data_loader",
+        "--hidden-import=modules.ecg_analysis",
+        "--hidden-import=modules.arrhythmia_detection",
+        "--hidden-import=modules.advanced_research",
+        "--hidden-import=modules.report_generator",
+        "--hidden-import=modules.scientific_references",
+        "--hidden-import=modules.custom_arrhythmia_builder",
+        "--hidden-import=modules.studio_workspace",
+        "--hidden-import=modules.dossier_workspace",
+        "--hidden-import=modules.ui",
+        "--hidden-import=modules.ui.theme",
+        "--hidden-import=modules.ui.state",
+        "--hidden-import=modules.ui.export_service",
+        "--hidden-import=modules.ui.service",
+        "--hidden-import=modules.ui.components.header",
+        "--hidden-import=modules.ui.components.time_window_bar",
+        "--hidden-import=modules.ui.components.charts",
+        "--hidden-import=modules.ui.components.sidebar",
+        "--hidden-import=modules.ui.components.footer",
+        "--hidden-import=modules.ui.dialogs.builder_dialog",
+        "--hidden-import=modules.ui.dialogs.matrix_dialog",
+        "--hidden-import=modules.ui.dialogs.file_picker_dialog",
+        "--hidden-import=modules.ui.dialogs.metadata_dialog",
+        "--hidden-import=modules.ui.dialogs.references_dialog",
     ]
 
     print("Running PyInstaller...")
