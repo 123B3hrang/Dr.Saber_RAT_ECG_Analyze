@@ -334,9 +334,9 @@ def build_arrhythmia_studio_workspace(manager: CustomArrhythmiaManager, app_stat
     StudioState.manager = manager
     StudioState.app_state = app_state
 
-    with ui.row().classes('w-full h-full gap-4 overflow-hidden p-3'):
+    with ui.row().classes('w-full h-full min-h-0 gap-4 overflow-hidden p-2 no-wrap'):
         # LEFT COLUMN: Rule Criteria Formulation (48% width, scrollable)
-        with ui.column().classes('w-[48%] h-full gap-3 overflow-y-auto pr-2'):
+        with ui.column().classes('w-[48%] h-full min-h-0 gap-3 overflow-y-auto pr-2 no-wrap'):
             with ui.card().classes('w-full bg-[#0E1524] border border-[#1E293B] p-4 rounded-xl flex flex-col gap-3 shadow-lg'):
                 
                 # Header & Mandatory Badge
@@ -467,7 +467,7 @@ def build_arrhythmia_studio_workspace(manager: CustomArrhythmiaManager, app_stat
                     )
 
         # RIGHT COLUMN: Live Test Result Card + Saved Rules Table (52% width, scrollable)
-        with ui.column().classes('w-[52%] h-full gap-3 overflow-y-auto pl-1'):
+        with ui.column().classes('w-[52%] h-full min-h-0 gap-3 overflow-y-auto pl-1 no-wrap'):
             # Top: LIVE EVALUATION VERDICT CARD
             StudioState.result_card = ui.card().classes(
                 'w-full bg-[#0E1524] border border-slate-800 p-4 rounded-xl flex flex-col gap-2.5 transition-all shadow-lg'

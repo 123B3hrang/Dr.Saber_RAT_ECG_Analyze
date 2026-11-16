@@ -12,17 +12,41 @@ Taxonomy:
 """
 
 import os
+import sys
 from pathlib import Path
 
 
-def get_base_data_dir() -> Path:
-    """Return ~/Documents/Dakhm3/DrSaberECG/, automatically ensuring directories exist."""
-    # Handle standard Windows Documents or user home fallback
+def get_system_documents_dir() -> Path:
+    """
+    Resolve the true user Documents directory across all systems dynamically.
+    On Windows: uses Win32 SHGetFolderPathW (CSIDL_PERSONAL = 5) to account for
+    OneDrive redirection, corporate policies, or non-English folder names.
+    Fallback: ~/Documents.
+    """
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            buf = ctypes.create_unicode_buffer(300)
+            # CSIDL_PERSONAL = 5
+            ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf)
+            if buf.value:
+                p = Path(buf.value)
+                if p.exists():
+                    return p
+        except Exception:
+            pass
+
+    # Standard fallback
     home = Path(os.path.expanduser("~"))
     docs = home / "Documents"
     if not docs.exists():
         docs.mkdir(parents=True, exist_ok=True)
-        
+    return docs
+
+
+def get_base_data_dir() -> Path:
+    """Return <Documents>/Dakhm3/DrSaberECG/, automatically ensuring directories exist."""
+    docs = get_system_documents_dir()
     base_dir = docs / "Dakhm3" / "DrSaberECG"
     base_dir.mkdir(parents=True, exist_ok=True)
     return base_dir

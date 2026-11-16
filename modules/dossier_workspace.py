@@ -13,9 +13,9 @@ from modules.scientific_references import SCIENTIFIC_PAPERS
 
 def build_scientific_dossier_workspace():
     """Builds the full dedicated Scientific References Dossier workspace."""
-    with ui.column().classes('w-full h-full gap-3 p-3 overflow-hidden'):
+    with ui.column().classes('w-full h-full min-h-0 gap-3 p-3 overflow-hidden no-wrap'):
         # Header & Search Card
-        with ui.card().classes('w-full bg-[#0E1524] border border-[#1E293B] p-3.5 rounded-xl shadow-md flex flex-col gap-2'):
+        with ui.card().classes('w-full bg-[#0E1524] border border-[#1E293B] p-3.5 rounded-xl shadow-md flex flex-col gap-2 shrink-0'):
             with ui.row().classes('w-full justify-between items-center'):
                 with ui.row().classes('items-center gap-2.5'):
                     ui.icon('menu_book', color='cyan', size='md').classes('p-1.5 bg-cyan-950/60 rounded-lg border border-cyan-500/30')
@@ -34,7 +34,7 @@ def build_scientific_dossier_workspace():
                     ).classes('w-[320px] text-xs font-sans')
 
         # Papers List Container (Scrollable)
-        papers_container = ui.column().classes('w-full flex-grow gap-2.5 overflow-y-auto pr-2')
+        papers_container = ui.column().classes('w-full flex-grow min-h-0 gap-2.5 overflow-y-auto pr-2 no-wrap')
 
         def render_papers(filter_q=""):
             papers_container.clear()
