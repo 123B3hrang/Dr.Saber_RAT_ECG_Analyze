@@ -1,0 +1,1184 @@
+[
+  {
+    "group": "G1 HF- OIL MALE",
+    "file": "L1.adicht",
+    "size_mb": 3.47,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 657600,
+        "duration_sec": 657.6
+      }
+    ]
+  },
+  {
+    "group": "G1 HF- OIL MALE",
+    "file": "L2.adicht",
+    "size_mb": 3.83,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 648000,
+        "duration_sec": 648.0
+      }
+    ]
+  },
+  {
+    "group": "G1 HF- OIL MALE",
+    "file": "L3.adicht",
+    "size_mb": 3.79,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 641000,
+        "duration_sec": 641.0
+      }
+    ]
+  },
+  {
+    "group": "G1 HF- OIL MALE",
+    "file": "L4.adicht",
+    "size_mb": 3.85,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 658500,
+        "duration_sec": 658.5
+      }
+    ]
+  },
+  {
+    "group": "G2 HF-OIL FEMALE",
+    "file": "L1.adicht",
+    "size_mb": 3.69,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 671100,
+        "duration_sec": 671.1
+      }
+    ]
+  },
+  {
+    "group": "G2 HF-OIL FEMALE",
+    "file": "L2.adicht",
+    "size_mb": 3.53,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 666850,
+        "duration_sec": 666.85
+      }
+    ]
+  },
+  {
+    "group": "G2 HF-OIL FEMALE",
+    "file": "L3.adicht",
+    "size_mb": 3.47,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 624500,
+        "duration_sec": 624.5
+      }
+    ]
+  },
+  {
+    "group": "G2 HF-OIL FEMALE",
+    "file": "L4.adicht",
+    "size_mb": 3.86,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 663550,
+        "duration_sec": 663.55
+      }
+    ]
+  },
+  {
+    "group": "G3-HF-TES- FEMALE",
+    "file": "L1.adicht",
+    "size_mb": 3.79,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 625450,
+        "duration_sec": 625.45
+      }
+    ]
+  },
+  {
+    "group": "G3-HF-TES- FEMALE",
+    "file": "L2.adicht",
+    "size_mb": 3.88,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 676300,
+        "duration_sec": 676.3
+      }
+    ]
+  },
+  {
+    "group": "G3-HF-TES- FEMALE",
+    "file": "L3.adicht",
+    "size_mb": 4.03,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 749500,
+        "duration_sec": 749.5
+      }
+    ]
+  },
+  {
+    "group": "G3-HF-TES- FEMALE",
+    "file": "L4.adicht",
+    "size_mb": 3.88,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 671400,
+        "duration_sec": 671.4
+      }
+    ]
+  },
+  {
+    "group": "G4-HF-0 FEMALE",
+    "file": "L1.adicht",
+    "size_mb": 3.39,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 612100,
+        "duration_sec": 612.1
+      }
+    ]
+  },
+  {
+    "group": "G4-HF-0 FEMALE",
+    "file": "L2.adicht",
+    "size_mb": 3.47,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 611500,
+        "duration_sec": 611.5
+      }
+    ]
+  },
+  {
+    "group": "G4-HF-0 FEMALE",
+    "file": "L3.adicht",
+    "size_mb": 3.38,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 613450,
+        "duration_sec": 613.45
+      }
+    ]
+  },
+  {
+    "group": "G4-HF-0 FEMALE",
+    "file": "L4.adicht",
+    "size_mb": 3.4,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 616300,
+        "duration_sec": 616.3
+      }
+    ]
+  },
+  {
+    "group": "G5  HF-0 MALE",
+    "file": "L1.adicht",
+    "size_mb": 3.78,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 651500,
+        "duration_sec": 651.5
+      }
+    ]
+  },
+  {
+    "group": "G5  HF-0 MALE",
+    "file": "L2.adicht",
+    "size_mb": 3.73,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 621450,
+        "duration_sec": 621.45
+      }
+    ]
+  },
+  {
+    "group": "G5  HF-0 MALE",
+    "file": "L3.adicht",
+    "size_mb": 3.53,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 630450,
+        "duration_sec": 630.45
+      }
+    ]
+  },
+  {
+    "group": "G5  HF-0 MALE",
+    "file": "L4.adicht",
+    "size_mb": 3.82,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 664000,
+        "duration_sec": 664.0
+      }
+    ]
+  },
+  {
+    "group": "G6-HF_TES MALE",
+    "file": "L1.adicht",
+    "size_mb": 3.38,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 615900,
+        "duration_sec": 615.9
+      }
+    ]
+  },
+  {
+    "group": "G6-HF_TES MALE",
+    "file": "L2.adicht",
+    "size_mb": 3.41,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 618450,
+        "duration_sec": 618.45
+      }
+    ]
+  },
+  {
+    "group": "G6-HF_TES MALE",
+    "file": "L3.adicht",
+    "size_mb": 3.41,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 622050,
+        "duration_sec": 622.05
+      }
+    ]
+  },
+  {
+    "group": "G6-HF_TES MALE",
+    "file": "L4.adicht",
+    "size_mb": 3.63,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 621000,
+        "duration_sec": 621.0
+      }
+    ]
+  },
+  {
+    "group": "G7 CONTROL FEMALE",
+    "file": "L1.adicht",
+    "size_mb": 3.72,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 613450,
+        "duration_sec": 613.45
+      }
+    ]
+  },
+  {
+    "group": "G7 CONTROL FEMALE",
+    "file": "L2.adicht",
+    "size_mb": 3.75,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 630450,
+        "duration_sec": 630.45
+      }
+    ]
+  },
+  {
+    "group": "G7 CONTROL FEMALE",
+    "file": "L3.adicht",
+    "size_mb": 3.81,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 634250,
+        "duration_sec": 634.25
+      }
+    ]
+  },
+  {
+    "group": "G7 CONTROL FEMALE",
+    "file": "L4.adicht",
+    "size_mb": 4.11,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 4,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 22900,
+        "duration_sec": 22.9
+      },
+      {
+        "record": 4,
+        "samples": 787100,
+        "duration_sec": 787.1
+      }
+    ]
+  },
+  {
+    "group": "G8 CONTROL MALE",
+    "file": "1L.adicht",
+    "size_mb": 1.35,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 1,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 636.6990000000001
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 636700,
+        "duration_sec": 636.7
+      }
+    ]
+  },
+  {
+    "group": "G8 CONTROL MALE",
+    "file": "2L.adicht",
+    "size_mb": 3.88,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 695200,
+        "duration_sec": 695.2
+      }
+    ]
+  },
+  {
+    "group": "G8 CONTROL MALE",
+    "file": "L3 FIRST 5 MIN.adicht",
+    "size_mb": 3.16,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 323050,
+        "duration_sec": 323.05
+      }
+    ]
+  },
+  {
+    "group": "G8 CONTROL MALE",
+    "file": "L3 SECOND 5 MIN.adicht",
+    "size_mb": 3.13,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 307900,
+        "duration_sec": 307.9
+      }
+    ]
+  },
+  {
+    "group": "G8 CONTROL MALE",
+    "file": "L4.adicht",
+    "size_mb": 3.73,
+    "status": "SUCCESS",
+    "n_channels": 1,
+    "n_records": 3,
+    "channels": [
+      {
+        "index": 0,
+        "name": "ECG",
+        "units": "\u00b5V",
+        "fs": 1000.0,
+        "max_time_rec1": 237.399
+      }
+    ],
+    "records": [
+      {
+        "record": 1,
+        "samples": 237400,
+        "duration_sec": 237.4
+      },
+      {
+        "record": 2,
+        "samples": 1028300,
+        "duration_sec": 1028.3
+      },
+      {
+        "record": 3,
+        "samples": 619850,
+        "duration_sec": 619.85
+      }
+    ]
+  }
+]

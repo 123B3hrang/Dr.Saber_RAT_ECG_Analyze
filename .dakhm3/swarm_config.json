@@ -1,6 +1,14 @@
 {
-  "project_id": "dr-saber-ecg",
   "project_name": "Dr.Saber RAT ECG Analyze",
+  "project_id": "dr-saber-ecg",
+  "execution_mode": "Dakhm3-inteam-sdd",
+  "target_workflow": "Dakhm3-mega-plan",
+  "tess_gate_enabled": false,
+  "less_chat": true,
+  "default_model": "high",
+  "initial_mission": "",
+  "created_at": "2026-11-10T10:26:03.148Z",
+  "last_updated": "2026-11-27T19:38:59.251Z",
   "organization": "دخمه",
   "organization_latin": "Dakhm3",
   "version": "1.0.0",
@@ -9,9 +17,8 @@
   "active_specialists": [
     "Ag04"
   ],
-  "disjoint_concurrency": false,
+  "disjoint_concurrency": true,
   "use_worktrees": false,
-  "tess_gate_enabled": false,
   "planning_lock": false,
   "constitution_version": "5.9.5_enterprise"
 }

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "tpl_ischemia_coupling",
+    "name": "Post-Ischemia Premature Ectopy",
+    "category": "Ventricular",
+    "description": "Focal premature beats with compensatory pauses typical of myocardial ischemic zones",
+    "hr_min": null,
+    "hr_max": null,
+    "rr_cv_min": null,
+    "rr_cv_max": null,
+    "max_rr_pause_ms": null,
+    "require_regular": null,
+    "premature_ratio": 0.75,
+    "compensatory_pause": true,
+    "qrs_amp_min_uv": null,
+    "min_event_count": 3
+  },
+  {
+    "id": "tpl_severe_brady_pause",
+    "name": "Severe Bradycardia with Conduction Delay",
+    "category": "Conduction",
+    "description": "Severe vagal or ischemic suppression: HR below 220 BPM or sinus pause exceeding 600 ms",
+    "hr_min": 220.0,
+    "hr_max": null,
+    "rr_cv_min": null,
+    "rr_cv_max": null,
+    "max_rr_pause_ms": 600.0,
+    "require_regular": null,
+    "premature_ratio": null,
+    "compensatory_pause": true,
+    "qrs_amp_min_uv": null,
+    "min_event_count": 2
+  },
+  {
+    "id": "tpl_extreme_tachy_flutter",
+    "name": "Extreme Atrial Tachy-Flutter",
+    "category": "Atrial",
+    "description": "Rapid sustained regular rhythm exceeding 650 BPM in conscious or anesthetized rats",
+    "hr_min": null,
+    "hr_max": 650.0,
+    "rr_cv_min": null,
+    "rr_cv_max": null,
+    "max_rr_pause_ms": null,
+    "require_regular": true,
+    "premature_ratio": null,
+    "compensatory_pause": true,
+    "qrs_amp_min_uv": null,
+    "min_event_count": 1
+  }
+]

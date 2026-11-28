@@ -6,8 +6,21 @@
     "Ag04": {
       "name": "Jesse",
       "role": "Sovereign Algorithmic, Backend & ECG Analysis Specialist (Solo SDD)",
-      "conversationId": null,
-      "status": "DESIGNATED"
+      "conversationId": "5fafd9be-3408-4cba-b08c-5d65877c7dfb",
+      "status": "ONLINE"
+    },
+    "Ag18": {
+      "name": "Heinrich",
+      "role": "Distinguished Data Science Professor, Pipeline Architect & Empirical Benchmark Auditor",
+      "conversationId": "10be175d-51c1-44ba-a933-dabb37ad9320",
+      "status": "ONLINE"
     }
+  },
+  "Heinrich": {
+    "role": "Distinguished Data Science Professor, Pipeline Architect & Empirical Benchmark Auditor",
+    "conversationId": "10be175d-51c1-44ba-a933-dabb37ad9320",
+    "tier": "high",
+    "id": "Ag18",
+    "updatedAt": "2026-11-10T10:28:46.000Z"
   }
 }

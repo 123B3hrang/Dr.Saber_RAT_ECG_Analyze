@@ -1,0 +1,204 @@
+{
+  "G1 HF-OIL MALE": {
+    "file": "L1.adicht",
+    "record_used": 4,
+    "duration_sec": 657.6,
+    "total_beats": 2537,
+    "heart_rate_bpm": 231,
+    "rr_mean_ms": 259.2,
+    "rr_cv_pct": 9.39,
+    "sqi_score": 100.0,
+    "sqi_grade": "Excellent",
+    "detected_arrhythmias": [
+      "Sinus Bradycardia",
+      "Second-Degree AV Block (Mobitz I)"
+    ],
+    "candidate_counts": {
+      "pvc_count": 0,
+      "pac_count": 0,
+      "pause_count": 0
+    },
+    "burden_pct": {
+      "pvc_burden": 0.0,
+      "pac_burden": 0.0,
+      "pause_burden": 0.0
+    }
+  },
+  "G2 HF-OIL FEMALE": {
+    "file": "L1.adicht",
+    "record_used": 4,
+    "duration_sec": 671.1,
+    "total_beats": 286,
+    "heart_rate_bpm": 25,
+    "rr_mean_ms": 2316.7,
+    "rr_cv_pct": 217.75,
+    "sqi_score": 100.0,
+    "sqi_grade": "Excellent",
+    "detected_arrhythmias": [
+      "Sinus Bradycardia",
+      "Sinus Arrest",
+      "Premature Atrial Contractions (PAC)",
+      "Second-Degree AV Block (Mobitz I)",
+      "Second-Degree AV Block (Mobitz II)",
+      "Premature Ventricular Complex (PVC)"
+    ],
+    "candidate_counts": {
+      "pvc_count": 7,
+      "pac_count": 7,
+      "pause_count": 29
+    },
+    "burden_pct": {
+      "pvc_burden": 2.448,
+      "pac_burden": 2.448,
+      "pause_burden": 10.14
+    }
+  },
+  "G3 HF-TES FEMALE": {
+    "file": "L1.adicht",
+    "record_used": 4,
+    "duration_sec": 625.5,
+    "total_beats": 1126,
+    "heart_rate_bpm": 108,
+    "rr_mean_ms": 554.8,
+    "rr_cv_pct": 70.71,
+    "sqi_score": 80.0,
+    "sqi_grade": "Good",
+    "detected_arrhythmias": [
+      "Sinus Bradycardia",
+      "Sinus Arrest",
+      "Premature Atrial Contractions (PAC)",
+      "Second-Degree AV Block (Mobitz I)",
+      "Second-Degree AV Block (Mobitz II)",
+      "Premature Ventricular Complex (PVC)"
+    ],
+    "candidate_counts": {
+      "pvc_count": 10,
+      "pac_count": 8,
+      "pause_count": 161
+    },
+    "burden_pct": {
+      "pvc_burden": 0.888,
+      "pac_burden": 0.71,
+      "pause_burden": 14.298
+    }
+  },
+  "G4 HF-0 FEMALE": {
+    "file": "L1.adicht",
+    "record_used": 3,
+    "duration_sec": 612.1,
+    "total_beats": 3111,
+    "heart_rate_bpm": 304,
+    "rr_mean_ms": 196.7,
+    "rr_cv_pct": 3.31,
+    "sqi_score": 100.0,
+    "sqi_grade": "Excellent",
+    "detected_arrhythmias": [],
+    "candidate_counts": {
+      "pvc_count": 0,
+      "pac_count": 0,
+      "pause_count": 0
+    },
+    "burden_pct": {
+      "pvc_burden": 0.0,
+      "pac_burden": 0.0,
+      "pause_burden": 0.0
+    }
+  },
+  "G5 HF-0 MALE": {
+    "file": "L1.adicht",
+    "record_used": 3,
+    "duration_sec": 651.5,
+    "total_beats": 185,
+    "heart_rate_bpm": 17,
+    "rr_mean_ms": 3525.4,
+    "rr_cv_pct": 102.64,
+    "sqi_score": 100.0,
+    "sqi_grade": "Excellent",
+    "detected_arrhythmias": [
+      "Sinus Bradycardia",
+      "Sinus Arrest",
+      "Premature Atrial Contractions (PAC)",
+      "Second-Degree AV Block (Mobitz I)",
+      "Second-Degree AV Block (Mobitz II)",
+      "Premature Ventricular Complex (PVC)"
+    ],
+    "candidate_counts": {
+      "pvc_count": 22,
+      "pac_count": 3,
+      "pause_count": 26
+    },
+    "burden_pct": {
+      "pvc_burden": 11.892,
+      "pac_burden": 1.622,
+      "pause_burden": 14.054
+    }
+  },
+  "G6 HF-TES MALE": {
+    "file": "L1.adicht",
+    "record_used": 3,
+    "duration_sec": 615.9,
+    "total_beats": 3256,
+    "heart_rate_bpm": 317,
+    "rr_mean_ms": 189.1,
+    "rr_cv_pct": 3.33,
+    "sqi_score": 100.0,
+    "sqi_grade": "Excellent",
+    "detected_arrhythmias": [
+      "Second-Degree AV Block (Mobitz I)"
+    ],
+    "candidate_counts": {
+      "pvc_count": 0,
+      "pac_count": 0,
+      "pause_count": 0
+    },
+    "burden_pct": {
+      "pvc_burden": 0.0,
+      "pac_burden": 0.0,
+      "pause_burden": 0.0
+    }
+  },
+  "G7 CONTROL FEMALE": {
+    "file": "L1.adicht",
+    "record_used": 3,
+    "duration_sec": 613.5,
+    "total_beats": 3555,
+    "heart_rate_bpm": 347,
+    "rr_mean_ms": 172.5,
+    "rr_cv_pct": 2.42,
+    "sqi_score": 100.0,
+    "sqi_grade": "Excellent",
+    "detected_arrhythmias": [],
+    "candidate_counts": {
+      "pvc_count": 0,
+      "pac_count": 0,
+      "pause_count": 0
+    },
+    "burden_pct": {
+      "pvc_burden": 0.0,
+      "pac_burden": 0.0,
+      "pause_burden": 0.0
+    }
+  },
+  "G8 CONTROL MALE": {
+    "file": "1L.adicht",
+    "record_used": 1,
+    "duration_sec": 636.7,
+    "total_beats": 3811,
+    "heart_rate_bpm": 359,
+    "rr_mean_ms": 167.0,
+    "rr_cv_pct": 5.45,
+    "sqi_score": 100.0,
+    "sqi_grade": "Excellent",
+    "detected_arrhythmias": [],
+    "candidate_counts": {
+      "pvc_count": 0,
+      "pac_count": 0,
+      "pause_count": 1
+    },
+    "burden_pct": {
+      "pvc_burden": 0.0,
+      "pac_burden": 0.0,
+      "pause_burden": 0.026
+    }
+  }
+}
